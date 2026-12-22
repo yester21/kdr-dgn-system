@@ -1,0 +1,161 @@
+/* kit/booking.css — 예약·매장 킷 (k-booking-*) */
+
+/* ---------- 달력 + 시간 슬롯 ---------- */
+.k-booking-picker { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: var(--p-widget-gap); align-items: start; }
+.k-booking-week, .k-booking-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.k-booking-week { font-size: 12px; font-weight: 600; color: var(--p-text-muted); text-align: center; margin-bottom: 6px; }
+.k-booking-week .is-sun { color: var(--p-danger); }
+.k-booking-week .is-sat { color: var(--p-info); }
+.k-booking-day {
+  position: relative; aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+  border-radius: var(--p-radius-full); font-size: 13.5px; font-weight: 600; color: var(--p-text-strong);
+  cursor: pointer; border: 1px solid transparent; background: none;
+  transition: background var(--p-duration-fast) var(--p-ease);
+}
+.k-booking-day:hover:not(:disabled):not(.is-selected) { background: var(--p-primary-soft); color: var(--p-primary); }
+.k-booking-day:disabled { color: var(--p-text-disabled); cursor: not-allowed; font-weight: 400; }
+.k-booking-day.is-blank { visibility: hidden; }
+.k-booking-day.is-today { border-color: var(--p-primary); color: var(--p-primary); }
+.k-booking-day.is-selected { background: var(--p-primary); color: var(--p-primary-contrast); border-color: var(--p-primary); }
+.k-booking-day.is-few::after {
+  content: ''; position: absolute; bottom: 4px; left: 50%; width: 4px; height: 4px; margin-left: -2px;
+  border-radius: 50%; background: var(--p-warn);
+}
+.k-booking-legend { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--p-border); font-size: 11.5px; color: var(--p-text-muted); }
+.k-booking-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.k-booking-legend i { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--p-border-strong); }
+.k-booking-legend i.is-today { border-color: var(--p-primary); }
+.k-booking-legend i.is-selected { background: var(--p-primary); border-color: var(--p-primary); }
+.k-booking-legend i.is-few { background: var(--p-warn); border-color: var(--p-warn); width: 6px; height: 6px; }
+.k-booking-legend i.is-off { background: var(--p-surface-2); }
+
+.k-booking-slot-label { font-size: 12.5px; font-weight: 700; color: var(--p-text-muted); margin: 0 0 8px; }
+.k-booking-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; margin-bottom: 16px; }
+.k-booking-slot {
+  height: 38px; border-radius: var(--p-radius-md); border: 1px solid var(--p-border-strong); background: var(--p-bg);
+  font-size: 13.5px; font-weight: 600; color: var(--p-text-strong); cursor: pointer; font-variant-numeric: tabular-nums;
+  transition: border-color var(--p-duration-fast) var(--p-ease), background var(--p-duration-fast) var(--p-ease);
+}
+.k-booking-slot:hover:not(:disabled) { border-color: var(--p-primary); color: var(--p-primary); }
+.k-booking-slot.is-selected { background: var(--p-primary); border-color: var(--p-primary); color: var(--p-primary-contrast); }
+.k-booking-slot:disabled { background: var(--p-surface-2); border-color: transparent; color: var(--p-text-disabled); text-decoration: line-through; cursor: not-allowed; }
+
+/* ---------- 서비스·담당자 ---------- */
+.k-booking-svc-list { display: flex; flex-direction: column; gap: var(--p-stack-gap); }
+.k-booking-svc {
+  position: relative; display: flex; align-items: center; gap: 14px; padding: 12px 14px;
+  border: 1px solid var(--p-border); border-radius: var(--p-radius-lg); background: var(--p-bg); cursor: pointer;
+  transition: border-color var(--p-duration-fast) var(--p-ease);
+}
+.k-booking-svc:hover { border-color: var(--p-border-strong); }
+.k-booking-svc.is-selected { border-color: var(--p-primary); box-shadow: 0 0 0 1px var(--p-primary); background: var(--p-primary-soft); }
+.k-booking-svc input { position: absolute; opacity: 0; pointer-events: none; }
+.k-booking-svc:focus-within { outline: 2px solid var(--p-primary); outline-offset: 2px; }
+.k-booking-svc-thumb { width: 60px; flex: none; }
+.k-booking-svc .k-grow { display: flex; flex-direction: column; gap: 2px; }
+.k-booking-svc-price { font-weight: 800; font-size: 15px; color: var(--p-text-strong); white-space: nowrap; }
+.k-booking-svc-check {
+  width: 22px; height: 22px; border-radius: 50%; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border: 1.5px solid var(--p-border-strong); color: transparent; background: var(--p-bg);
+}
+.k-booking-svc.is-selected .k-booking-svc-check { background: var(--p-primary); border-color: var(--p-primary); color: var(--p-primary-contrast); }
+
+.k-booking-staffs { display: flex; gap: 8px; flex-wrap: wrap; }
+.k-booking-staff {
+  display: inline-flex; align-items: center; gap: 8px; padding: 5px 14px 5px 5px; text-align: left;
+  border: 1px solid var(--p-border); border-radius: var(--p-radius-full); background: var(--p-bg); cursor: pointer; color: var(--p-text-body);
+}
+.k-booking-staff b { display: block; font-size: 13px; color: var(--p-text-strong); line-height: 1.3; }
+.k-booking-staff small { display: block; font-size: 11.5px; color: var(--p-text-muted); line-height: 1.3; }
+.k-booking-staff:hover { border-color: var(--p-border-strong); }
+.k-booking-staff.is-selected { border-color: var(--p-primary); background: var(--p-primary-soft); box-shadow: 0 0 0 1px var(--p-primary); }
+
+/* ---------- 예약 요약·완료 ---------- */
+.k-booking-dl { margin: 0 0 14px; display: flex; flex-direction: column; }
+.k-booking-dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--p-border); font-size: 14px; }
+.k-booking-dl dt { color: var(--p-text-muted); flex: none; }
+.k-booking-dl dd { margin: 0; color: var(--p-text-strong); font-weight: 600; text-align: right; }
+.k-booking-stepper { display: inline-flex; align-items: center; border: 1px solid var(--p-border-strong); border-radius: var(--p-radius-md); overflow: hidden; }
+.k-booking-stepper button { width: 32px; height: 32px; display: inline-flex; align-items: center; justify-content: center; background: var(--p-surface); color: var(--p-text-body); border: none; cursor: pointer; }
+.k-booking-stepper button:hover { color: var(--p-primary); }
+.k-booking-stepper output { min-width: 34px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.k-booking-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--p-text-strong); }
+.k-booking-textarea {
+  width: 100%; padding: 10px 12px; font: inherit; font-weight: 400; font-size: 14px; line-height: 1.5; resize: vertical;
+  border: 1px solid var(--p-border-strong); border-radius: var(--p-radius-md); background: var(--p-bg); color: var(--p-text-body);
+}
+.k-booking-textarea::placeholder { color: var(--p-text-disabled); }
+.k-booking-textarea:focus { outline: none; border-color: var(--p-primary); }
+.k-booking-deposit { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 14px; padding: 10px 12px; border-radius: var(--p-radius-md); background: var(--p-surface); font-size: 12.5px; line-height: 1.55; color: var(--p-text-muted); }
+.k-booking-deposit .k-ico { margin-top: 2px; color: var(--p-primary); }
+.k-booking-deposit b { color: var(--p-text-strong); }
+
+.k-booking-done { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.k-booking-done-ico { width: 56px; height: 56px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--p-success-soft); color: var(--p-success); }
+.k-booking-code { font-family: var(--p-font-mono); color: var(--p-text-strong); letter-spacing: .02em; }
+.k-booking-done-box { width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; margin: 4px 0; text-align: left; font-size: 13.5px; color: var(--p-text-body); border: 1px dashed var(--p-border-strong); border-radius: var(--p-radius-md); background: var(--p-bg); }
+.k-booking-done-box .k-ico { color: var(--p-text-muted); margin-right: 4px; }
+.k-booking-danger { color: var(--p-danger); }
+
+/* ---------- 매장 정보 ---------- */
+.k-booking-map { position: relative; overflow: hidden; border-radius: var(--p-radius-lg); border: 1px solid var(--p-border); aspect-ratio: 16 / 8; }
+.k-booking-map > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.k-booking-pin { position: absolute; left: 42%; top: 50%; transform: translate(-50%, -34px); display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--p-danger); }
+.k-booking-pin .k-ico { filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); stroke: var(--p-bg); stroke-width: 1.2; }
+.k-booking-map-label { padding: 3px 9px; border-radius: var(--p-radius-full); background: var(--p-bg); color: var(--p-text-strong); font-size: 12px; font-weight: 700; box-shadow: var(--p-shadow-sm); white-space: nowrap; }
+.k-booking-info { display: flex; flex-direction: column; gap: 9px; font-size: 14px; color: var(--p-text-body); }
+.k-booking-info > div { display: flex; gap: 10px; align-items: flex-start; }
+.k-booking-info .k-ico { margin-top: 3px; color: var(--p-text-muted); }
+.k-booking-info .k-meta { margin-left: 4px; }
+.k-booking-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.k-booking-hours { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.k-booking-hours th { text-align: left; font-weight: 600; color: var(--p-text-body); padding: 8px 8px; white-space: nowrap; }
+.k-booking-hours td { text-align: right; padding: 8px 8px; color: var(--p-text-body); font-variant-numeric: tabular-nums; }
+.k-booking-hours tr + tr th, .k-booking-hours tr + tr td { border-top: 1px solid var(--p-border); }
+.k-booking-hours .is-today th, .k-booking-hours .is-today td { background: var(--p-primary-soft); color: var(--p-text-strong); font-weight: 700; }
+.k-booking-hours .is-today .pv-badge { height: 18px; padding: 0 7px; font-size: 10.5px; margin-left: 4px; background: var(--p-primary); color: var(--p-primary-contrast); }
+.k-booking-hours .is-off th, .k-booking-hours .is-off td { color: var(--p-danger); }
+
+/* ---------- 탭 (메뉴판·내 예약 공용) ---------- */
+.k-booking-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--p-border); margin-bottom: 16px; overflow-x: auto; scrollbar-width: none; }
+.k-booking-tab { padding: 10px 14px; font-size: 14px; font-weight: 600; color: var(--p-text-muted); border: none; background: none; border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; white-space: nowrap; }
+.k-booking-tab:hover { color: var(--p-text-strong); }
+.k-booking-tab.is-active { color: var(--p-primary); border-bottom-color: var(--p-primary); }
+.k-booking-tab b { margin-left: 3px; font-size: 12px; }
+
+/* ---------- 메뉴판 ---------- */
+.k-booking-menu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 40px; }
+.k-booking-menu[hidden] { display: none; }
+.k-booking-menu-line { display: flex; align-items: baseline; gap: 6px; margin-bottom: 3px; }
+.k-booking-menu-line .pv-badge { height: 20px; padding: 0 8px; font-size: 11px; align-self: center; flex: none; }
+.k-booking-menu-dots { flex: 1; min-width: 16px; border-bottom: 1px dotted var(--p-border-strong); transform: translateY(-4px); }
+.k-booking-menu-price { font-weight: 700; font-size: 14.5px; color: var(--p-text-strong); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ---------- 내 예약 ---------- */
+.k-stack[hidden] { display: none; }
+.k-booking-my { display: flex; align-items: center; gap: 14px; padding: 14px; border: 1px solid var(--p-border); border-radius: var(--p-radius-lg); background: var(--p-bg); }
+.k-booking-my.is-muted .k-title, .k-booking-my.is-muted .k-booking-my-thumb { opacity: .55; }
+.k-booking-my.is-muted .k-title { text-decoration: line-through; }
+.k-booking-my-thumb { width: 72px; flex: none; }
+.k-booking-my .k-meta .k-ico { margin-right: 3px; }
+.k-booking-my-actions { display: flex; flex-direction: column; gap: 6px; flex: none; }
+
+/* ---------- 반응형 ---------- */
+@container pv (max-width: 760px) {
+  .k-booking-picker { grid-template-columns: minmax(0, 1fr); }
+  .k-booking-menu { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+}
+@container pv (max-width: 460px) {
+  .k-booking-svc { flex-wrap: wrap; gap: 10px; padding-right: 44px; }
+  .k-booking-svc-thumb { width: 48px; }
+  .k-booking-svc .k-grow { flex-basis: calc(100% - 60px); }
+  .k-booking-svc-price { margin-left: 58px; }
+  .k-booking-svc-check { position: absolute; right: 12px; top: 12px; }
+  .k-booking-my { flex-wrap: wrap; align-items: flex-start; }
+  .k-booking-my-thumb { width: 56px; }
+  .k-booking-my .k-grow { flex-basis: calc(100% - 70px); }
+  .k-booking-my-actions { flex-direction: row; width: 100%; }
+  .k-booking-my-actions .pv-btn { flex: 1; }
+  .k-booking-actions .pv-btn { flex: 1; padding: 0 10px; }
+  .k-booking-dl dd { font-size: 13.5px; }
+}

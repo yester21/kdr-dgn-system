@@ -1,0 +1,86 @@
+/* ============================================================
+   kit.css — 컴포넌트 킷 공용 프리미티브 (k-*)
+   --p-* 토큰은 applyTokens()가 현재 테마 값으로 주입한다 → 다크 전용 규칙 불필요.
+   반응형은 캔버스 컨테이너 쿼리(@container pv)로 — 뷰포트 토글과 연동.
+   ============================================================ */
+
+#pv-canvas { container-type: inline-size; container-name: pv; }
+
+.k-ico { flex: none; vertical-align: -3px; }
+.k-ph { display: block; width: 100%; height: 100%; }
+
+/* 미디어 박스 — 비율 고정 썸네일 */
+.k-thumb { position: relative; overflow: hidden; border-radius: var(--p-radius-md); background: var(--p-primary-soft); aspect-ratio: 4 / 3; }
+.k-thumb.is-square { aspect-ratio: 1; }
+.k-thumb.is-wide { aspect-ratio: 16 / 9; }
+.k-thumb.is-tall { aspect-ratio: 3 / 4; }
+.k-thumb > .k-ph { position: absolute; inset: 0; }
+
+/* 표면 패널 */
+.k-panel { border: 1px solid var(--p-border); border-radius: var(--p-radius-lg); background: var(--p-bg); padding: 20px; }
+.k-panel.is-soft { background: var(--p-surface); }
+.k-panel.is-flat { border-color: transparent; background: var(--p-surface); }
+
+/* 그리드 */
+.k-grid { display: grid; gap: var(--p-widget-gap); }
+.k-grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.k-grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.k-grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.k-split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--p-widget-gap); align-items: start; }
+@container pv (max-width: 760px) {
+  .k-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .k-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .k-split { grid-template-columns: minmax(0, 1fr); }
+}
+@container pv (max-width: 460px) {
+  .k-grid-3, .k-grid-2 { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* 행·스택 */
+.k-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.k-row.is-between { justify-content: space-between; }
+.k-row.is-nowrap { flex-wrap: nowrap; }
+.k-stack { display: flex; flex-direction: column; gap: var(--p-stack-gap); }
+.k-grow { flex: 1; min-width: 0; }
+
+/* 텍스트 */
+.k-title { font-family: var(--p-font-heading); color: var(--p-text-strong); font-weight: 700; font-size: 16px; line-height: 1.4; letter-spacing: -.01em; }
+.k-title.is-lg { font-size: 20px; }
+.k-title.is-sm { font-size: 14px; }
+.k-text { font-size: 14px; line-height: 1.6; color: var(--p-text-body); }
+.k-meta { font-size: 12.5px; color: var(--p-text-muted); line-height: 1.5; }
+.k-eyebrow { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--p-primary); }
+.k-link { color: var(--p-primary); font-weight: 600; cursor: pointer; text-decoration: none; }
+.k-link:hover { text-decoration: underline; }
+.k-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* 가격 */
+.k-price { font-weight: 800; font-size: 17px; color: var(--p-text-strong); letter-spacing: -.01em; }
+.k-price-old { font-size: 13px; color: var(--p-text-disabled); text-decoration: line-through; }
+.k-price-off { font-weight: 800; font-size: 17px; color: var(--p-danger); }
+
+/* 별점 */
+.k-stars { display: inline-flex; align-items: center; gap: 1px; font-size: 14px; line-height: 1; }
+.k-star { color: var(--p-border-strong); }
+.k-star.is-on { color: var(--p-star); }
+.k-stars-n { margin-left: 6px; font-size: 12.5px; color: var(--p-text-muted); }
+
+/* 구분선·점 */
+.k-hr { border: none; border-top: 1px solid var(--p-border); margin: 14px 0; }
+.k-dot::before { content: '·'; margin: 0 6px; color: var(--p-text-disabled); }
+
+/* 아이콘 버튼 */
+.k-iconbtn {
+  width: 36px; height: 36px; border-radius: var(--p-radius-md); display: inline-flex; align-items: center; justify-content: center;
+  color: var(--p-text-body); border: 1px solid var(--p-border); background: var(--p-bg); cursor: pointer; flex: none;
+}
+.k-iconbtn:hover { border-color: var(--p-primary); color: var(--p-primary); }
+.k-iconbtn.is-plain { border-color: transparent; background: transparent; }
+.k-iconbtn.is-on { color: var(--p-danger); }
+
+/* 종류 구분 헤더 (미리보기 컴포넌트 섹션) */
+.kit-head { display: flex; align-items: baseline; gap: 10px; margin: 34px 0 18px; padding-bottom: 10px; border-bottom: 2px solid var(--p-text-strong); }
+.kit-head:first-of-type { margin-top: 0; }
+.kit-head-name { font-family: var(--p-font-heading); font-size: 18px; font-weight: 800; color: var(--p-text-strong); letter-spacing: -.01em; }
+.kit-head-desc { font-size: 12.5px; color: var(--p-text-muted); }
+.kit-head-count { margin-left: auto; font-size: 11.5px; font-family: var(--dsg-mono); color: var(--p-text-muted); }

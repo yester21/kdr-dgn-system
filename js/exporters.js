@@ -146,12 +146,19 @@ export function exportBricks(project) {
   for (const d of project.spacing) pushVar(d.id, d.value, 'spacing');
   for (const d of project.radius) pushVar(d.id, d.value, 'radius');
   for (const l of project.layout || []) pushVar(l.id, l.value, 'layout');
+  for (const d of project.shadows || []) pushVar(d.id, d.value, 'shadow');
+  for (const d of project.motion || []) pushVar(d.id, d.value, 'motion');
+  for (const d of project.zindex || []) pushVar(d.id, d.value, 'z-index');
 
   return [
     { path: 'bricks/theme-styles.json', content: JSON.stringify(themeStyles, null, 2) },
     { path: 'bricks/color-palette.json', content: JSON.stringify(palette, null, 2) },
     { path: 'bricks/global-variables.json', content: JSON.stringify(variables, null, 2) },
   ];
+}
+
+function cssName(id) {
+  return String(id).startsWith('--') ? id : `--${id}`;
 }
 
 function hasVar(tokens, cssVar) {
@@ -374,6 +381,14 @@ export function exportGeneric(project) {
   for (const d of project.shadows) lines.push(`  ${d.id.startsWith('--') ? d.id : `--${d.id}`}: ${d.value};`);
   lines.push('  /* 레이아웃 */');
   for (const l of project.layout || []) lines.push(`  ${l.id.startsWith('--') ? l.id : `--${l.id}`}: ${l.value};`);
+  if (project.motion?.length) {
+    lines.push('  /* 모션 */');
+    for (const d of project.motion) lines.push(`  ${cssName(d.id)}: ${d.value};`);
+  }
+  if (project.zindex?.length) {
+    lines.push('  /* 겹침 순서 */');
+    for (const d of project.zindex) lines.push(`  ${cssName(d.id)}: ${d.value};`);
+  }
   lines.push('}');
   // 반응형: 감지된 브레이크포인트에서 폰트 크기 오버라이드
   const respItems = project.typography.hierarchy.filter((h) => h.tablet?.size || h.phone?.size);
@@ -416,6 +431,14 @@ export function exportGeneric(project) {
   if (fam.body.name) w3c.fontFamily.body = { $type: 'fontFamily', $value: [fam.body.name] };
   for (const d of [...project.spacing, ...project.radius, ...(project.layout || [])]) w3c.dimension[d.id.replace(/^--/, '')] = { $type: 'dimension', $value: d.value };
   for (const d of project.shadows) w3c.shadow[d.id.replace(/^--/, '')] = { $type: 'shadow', $value: d.value };
+  const motion = project.motion || [];
+  if (motion.length) {
+    w3c.duration = Object.fromEntries(motion.filter((d) => !d.id.startsWith('ease')).map((d) => [d.id.replace(/^--/, ''), { $type: 'duration', $value: d.value }]));
+    w3c.easing = Object.fromEntries(motion.filter((d) => d.id.startsWith('ease')).map((d) => [d.id.replace(/^--/, ''), { $type: 'cubicBezier', $value: bezierArray(d.value) }]));
+  }
+  if (project.zindex?.length) {
+    w3c.zIndex = Object.fromEntries(project.zindex.map((d) => [d.id.replace(/^--/, ''), { $type: 'number', $value: Number(d.value) || 0 }]));
+  }
   for (const h of project.typography.hierarchy) {
     w3c.typography[h.id] = {
       $type: 'typography',
@@ -461,6 +484,13 @@ ${project.shadows.map((d) => `        '${d.id.replace(/^shadow-/, '')}': '${d.va
 `;
   files.push({ path: 'generic/tailwind-snippet.js', content: tw });
   return files;
+}
+
+// "cubic-bezier(0.2, 0, 0, 1)" → [0.2, 0, 0, 1] (W3C cubicBezier). 해석 못 하면 원문 유지.
+function bezierArray(value) {
+  const m = String(value).match(/cubic-bezier\(([^)]+)\)/i);
+  const nums = m ? m[1].split(',').map((n) => parseFloat(n)) : [];
+  return nums.length === 4 && nums.every((n) => !Number.isNaN(n)) ? nums : value;
 }
 
 /* ================================================================

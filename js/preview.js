@@ -1,8 +1,9 @@
 // preview.js — 디자인 시스템 미리보기: 토큰 주입 + 에셋 갤러리 렌더
 // 캔버스의 모든 요소는 --p-* 토큰만 사용 (프리뷰 = 출력물 원칙)
 
-import { escapeHtml, contrastRatio, hexToOklch, oklchToHex, safeCssValue } from './util.js';
+import { escapeHtml, contrastRatio, contrastGrade, hexToOklch, oklchToHex, safeCssValue } from './util.js';
 import { findToken } from './store.js';
+import { activeKits, isComponentOn } from './kit/index.js';
 
 const SAMPLE_HEADING = '제목처럼 쓰이는 문장의 샘플';
 const SAMPLE_BODY = '본문처럼 읽히는 문장입니다. 행간과 자간, 글자의 굵기가 실제 문서에서 어떻게 보이는지 확인할 수 있습니다.';
@@ -22,68 +23,100 @@ function contrastOn(hex) {
   return contrastRatio(hex, '#ffffff') >= 3 ? '#ffffff' : '#111418';
 }
 
-function softTint(hex) {
+function softTint(hex, theme = 'light') {
   const o = hexToOklch(hex);
   if (!o) return hex;
-  return oklchToHex({ l: 0.952, c: Math.min(o.c * 0.3, 0.045), h: o.h });
+  // 다크에서는 어두운 틴트 — 밝은 틴트 위에 밝은 글자가 올라가 읽히지 않는 문제 방지
+  return theme === 'dark'
+    ? oklchToHex({ l: 0.29, c: Math.min(o.c * 0.45, 0.07), h: o.h })
+    : oklchToHex({ l: 0.952, c: Math.min(o.c * 0.3, 0.045), h: o.h });
 }
 
 export function applyTokens(canvas, project, theme) {
   const S = canvas.style;
+  const dark = theme === 'dark';
   const val = (name, fallback = null) => tokenValue(project, name, theme) || fallback;
 
-  // 모든 색 토큰 → --p-<name> / --p-<name>-dark
+  // 이전 렌더의 --p-* 정리 (삭제·이름 변경된 토큰이 남지 않게)
+  for (const name of [...S]) if (name.startsWith('--p-')) S.removeProperty(name);
+
+  // 모든 색 토큰 → --p-<name> (현재 테마 값)
   for (const g of project.colors.groups) {
     for (const t of g.tokens) {
       const name = t.cssVar.replace(/^--/, '');
-      S.setProperty(`--p-${name}`, theme === 'dark' && t.dark ? t.dark : t.value);
-      S.setProperty(`--p-${name}-dark`, t.dark || t.value);
+      if (!/^[\w-]+$/.test(name)) continue;
+      S.setProperty(`--p-${name}`, dark && t.dark ? t.dark : t.value);
     }
   }
 
-  // 컴포넌트용 별칭
+  // 컴포넌트용 별칭 — 값은 항상 현재 테마 기준. 기존 CSS의 `-dark` 접미어 변수에도 같은 값을 넣는다.
+  const alias = (name, value) => {
+    if (value == null || value === '') return;
+    S.setProperty(`--p-${name}`, value);
+    S.setProperty(`--p-${name}-dark`, value);
+  };
+
   const primary = val('--primary', '#4c8dff');
-  const danger = val('--danger', '#f04452');
-  const success = val('--success', '#1d8a3e');
-  const warn = val('--warn', '#b25000');
+  const danger = val('--danger', dark ? '#ff6b78' : '#f04452');
+  const success = val('--success', dark ? '#3fb950' : '#1d8a3e');
+  const warn = val('--warn', dark ? '#d29922' : '#b25000');
   const info = val('--info', primary);
 
-  S.setProperty('--p-bg', val('--bg-default', theme === 'dark' ? '#10141a' : '#ffffff'));
-  S.setProperty('--p-text-body', val('--text-body', theme === 'dark' ? '#d6dde6' : '#333a45'));
-  S.setProperty('--p-text-muted', val('--text-sub', '#66707f'));
-  S.setProperty('--p-border', val('--border-light', theme === 'dark' ? 'rgba(255,255,255,.1)' : 'rgba(0,0,0,.08)'));
-  S.setProperty('--p-surface', val('--bg-subtle', theme === 'dark' ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.02)'));
-  S.setProperty('--p-primary', primary);
-  S.setProperty('--p-primary-soft', val('--primary-soft', softTint(primary)));
-  S.setProperty('--p-primary-contrast', contrastOn(primary));
-  S.setProperty('--p-secondary', val('--text-strong', theme === 'dark' ? '#2a3444' : '#1f2937'));
-  S.setProperty('--p-secondary-contrast', theme === 'dark' ? '#ffffff' : '#ffffff');
-  S.setProperty('--p-danger', danger);
-  S.setProperty('--p-danger-soft', softTint(danger));
-  S.setProperty('--p-success', success);
-  S.setProperty('--p-success-soft', softTint(success));
-  S.setProperty('--p-warn', warn);
-  S.setProperty('--p-warn-soft', softTint(warn));
-  S.setProperty('--p-info', info);
+  alias('bg', val('--bg-default', dark ? '#10141a' : '#ffffff'));
+  alias('surface', val('--bg-subtle', dark ? '#161c25' : '#f7f8fa'));
+  alias('surface-2', val('--bg-muted', dark ? '#1d2531' : '#eef0f3'));
+  alias('text-strong', val('--text-strong', dark ? '#f2f5f9' : '#111418'));
+  alias('text-body', val('--text-body', dark ? '#d6dde6' : '#333a45'));
+  alias('text-muted', val('--text-sub', dark ? '#8b95a1' : '#66707f'));
+  alias('text-sub', val('--text-sub', dark ? '#8b95a1' : '#66707f'));
+  alias('text-disabled', val('--text-disabled', dark ? '#5d6a7d' : '#9aa3b2'));
+  alias('border', val('--border-light', dark ? '#2a3547' : '#e3e6ea'));
+  alias('border-strong', val('--border-medium', dark ? '#46536a' : '#cfd4da'));
+  alias('primary', primary);
+  alias('primary-hover', val('--primary-hover', primary));
+  alias('primary-soft', val('--primary-soft', softTint(primary, theme)));
+  alias('primary-contrast', contrastOn(primary));
+  alias('secondary', dark ? val('--bg-muted', '#2a3444') : val('--text-strong', '#1f2937'));
+  alias('secondary-contrast', dark ? val('--text-strong', '#ffffff') : '#ffffff');
+  alias('danger', danger);
+  alias('danger-soft', softTint(danger, theme));
+  alias('success', success);
+  alias('success-soft', softTint(success, theme));
+  alias('warn', warn);
+  alias('warn-soft', softTint(warn, theme));
+  alias('info', info);
+  alias('info-soft', softTint(info, theme));
+  alias('star', '#f5a623');
 
   // 치수 토큰
-  const radiusById = (id, fb) => project.radius.find((r) => r.id === id)?.value || project.radius[Math.floor(project.radius.length / 2)]?.value || fb;
-  S.setProperty('--p-radius-md', radiusById('radius-md', '10px'));
-  S.setProperty('--p-radius-lg', radiusById('radius-lg', '14px'));
+  const dim = (list, id) => list?.find((x) => x.id === id)?.value;
+  const midRadius = project.radius[Math.floor(project.radius.length / 2)]?.value;
+  alias('radius-sm', dim(project.radius, 'radius-sm') || dim(project.radius, 'radius-xs') || '6px');
+  alias('radius-md', dim(project.radius, 'radius-md') || midRadius || '10px');
+  alias('radius-lg', dim(project.radius, 'radius-lg') || midRadius || '14px');
+  alias('radius-full', dim(project.radius, 'radius-full') || '999px');
+  alias('shadow-sm', dim(project.shadows, 'shadow-sm') || '0 1px 3px rgba(0,0,0,.08)');
+  alias('shadow-md', dim(project.shadows, 'shadow-md') || '0 4px 16px rgba(0,0,0,.1)');
+  alias('shadow-lg', dim(project.shadows, 'shadow-lg') || '0 12px 32px rgba(0,0,0,.16)');
 
   // 레이아웃 토큰 (컨테이너 폭·섹션 여백·위젯/스택 간격)
-  const layoutVal = (id, fallback) => project.layout?.find((l) => l.id === id)?.value || fallback;
-  S.setProperty('--p-container-width', layoutVal('container-width', '1200px'));
-  S.setProperty('--p-section-pad-y', layoutVal('section-pad-y', '80px'));
-  S.setProperty('--p-section-pad-y-sm', layoutVal('section-pad-y-sm', '48px'));
-  S.setProperty('--p-widget-gap', layoutVal('widget-gap', '16px'));
-  S.setProperty('--p-stack-gap', layoutVal('stack-gap', '10px'));
-  S.setProperty('--p-shadow-sm', project.shadows.find((x) => x.id === 'shadow-sm')?.value || '');
+  alias('container-width', dim(project.layout, 'container-width') || '1200px');
+  alias('section-pad-y', dim(project.layout, 'section-pad-y') || '80px');
+  alias('section-pad-y-sm', dim(project.layout, 'section-pad-y-sm') || '48px');
+  alias('widget-gap', dim(project.layout, 'widget-gap') || '16px');
+  alias('stack-gap', dim(project.layout, 'stack-gap') || '10px');
+
+  // 모션 토큰
+  alias('duration', dim(project.motion, 'duration-base') || '200ms');
+  alias('duration-fast', dim(project.motion, 'duration-fast') || '120ms');
+  alias('ease', dim(project.motion, 'ease-standard') || 'cubic-bezier(.2, 0, 0, 1)');
 
   // 폰트
   const sysStack = `-apple-system, BlinkMacSystemFont, system-ui, 'Malgun Gothic', sans-serif`;
-  S.setProperty('--p-font-heading', project.typography.families.heading.stack || project.typography.families.body.stack || sysStack);
-  S.setProperty('--p-font-body', project.typography.families.body.stack || sysStack);
+  const fam = project.typography.families;
+  alias('font-heading', fam.heading.stack || fam.body.stack || sysStack);
+  alias('font-body', fam.body.stack || sysStack);
+  alias('font-mono', fam.mono?.stack || `ui-monospace, SFMono-Regular, Menlo, Consolas, monospace`);
 }
 
 /* ---------- 폰트 CDN 로드 ---------- */
@@ -155,8 +188,15 @@ function section(project, id, title, meta) {
 }
 
 /* --- 컬러 --- */
+function copyText(text, done) {
+  if (navigator.clipboard?.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => {});
+  }
+}
+
 function sectionColors(project, onCopyColor) {
-  const sec = section(project, 'colors', 'Colors', `다크모드: ${project.colors.mode === 'manual' ? '사이트 값 사용' : project.colors.mode === 'none' ? '없음' : '자동 도출'}`);
+  const theme = project.preview.theme;
+  const sec = section(project, 'colors', 'Colors', `다크모드: ${project.colors.mode === 'manual' ? '사이트 값 사용' : project.colors.mode === 'none' ? '없음' : '자동 도출'} · 스와치를 클릭하면 값이 복사됩니다`);
   for (const g of project.colors.groups) {
     if (!g.tokens.length) continue;
     const label = document.createElement('div');
@@ -167,25 +207,62 @@ function sectionColors(project, onCopyColor) {
     const grid = document.createElement('div');
     grid.className = 'sw-grid';
     for (const t of g.tokens) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'sw';
-      btn.title = '클릭하면 hex 코드가 복사됩니다';
-      btn.innerHTML = `
-        <div class="sw-chip" style="background:${cssVal(t.value, '#888888')}"></div>
+      const shown = theme === 'dark' && t.dark ? t.dark : t.value;
+      const card = document.createElement('div');
+      card.className = 'sw';
+      card.innerHTML = `
+        <button type="button" class="sw-chip" style="background:${cssVal(shown, '#888888')}" title="클릭하면 ${escapeHtml(shown)} 복사" aria-label="${escapeHtml(t.name)} 색상 값 복사"></button>
         <div class="sw-info">
           <div class="sw-name">${escapeHtml(t.name)}</div>
-          <div class="sw-hex">${escapeHtml(t.value.toUpperCase())}${t.dark ? ` · 🌙 ${escapeHtml(t.dark.toUpperCase())}` : ''}</div>
-          <div class="sw-var">${escapeHtml(t.cssVar)}</div>
+          <div class="sw-hex">${escapeHtml(t.value.toUpperCase())}${t.dark ? ` · 다크 ${escapeHtml(t.dark.toUpperCase())}` : ''}</div>
+          <button type="button" class="sw-var" title="클릭하면 var(${escapeHtml(t.cssVar)}) 복사">${escapeHtml(t.cssVar)}</button>
         </div>`;
-      btn.addEventListener('click', () => {
-        navigator.clipboard?.writeText(t.value).then(() => onCopyColor?.(t));
-      });
-      grid.append(btn);
+      card.querySelector('.sw-chip').addEventListener('click', () => copyText(shown, () => onCopyColor?.(t, shown)));
+      card.querySelector('.sw-var').addEventListener('click', () => copyText(`var(${t.cssVar})`, () => onCopyColor?.(t, `var(${t.cssVar})`)));
+      grid.append(card);
     }
     sec.append(grid);
   }
+  sec.append(contrastReport(project, theme));
   return sec;
+}
+
+// 대비 검사 — 실제로 겹쳐 쓰이는 글자/배경 조합의 WCAG 대비비
+function contrastReport(project, theme) {
+  const v = (cssVar) => {
+    const t = findToken(project, cssVar);
+    return t ? (theme === 'dark' && t.dark ? t.dark : t.value) : null;
+  };
+  const primary = v('--primary');
+  const pairs = [
+    ['제목', '--text-strong', '--bg-default'],
+    ['본문', '--text-body', '--bg-default'],
+    ['보조 텍스트', '--text-sub', '--bg-default'],
+    ['본문 / 연한 배경', '--text-body', '--bg-subtle'],
+    ['보조 / 연한 배경', '--text-sub', '--bg-subtle'],
+    ['링크·강조', '--primary', '--bg-default'],
+    ['위험', '--danger', '--bg-default'],
+    ['성공', '--success', '--bg-default'],
+  ].map(([label, fg, bg]) => ({ label, fg: v(fg), bg: v(bg), note: `${fg} / ${bg}` }));
+  if (primary) pairs.push({ label: '버튼 글자', fg: contrastOn(primary), bg: primary, note: '버튼 글자 / --primary' });
+
+  const wrap = document.createElement('div');
+  wrap.innerHTML = `<div class="pv-group-label">대비 검사 (WCAG) — 본문은 AA 4.5 이상, 큰 글자·아이콘은 3 이상</div>`;
+  const grid = document.createElement('div');
+  grid.className = 'ct-grid';
+  for (const p of pairs) {
+    if (!p.fg || !p.bg || !/^#[0-9a-f]{3,8}$/i.test(p.fg) || !/^#[0-9a-f]{3,8}$/i.test(p.bg)) continue;
+    const r = contrastRatio(p.fg, p.bg);
+    const grade = contrastGrade(r);
+    const cls = grade === 'fail' ? 'is-fail' : grade === 'AA-large' ? 'is-warn' : 'is-ok';
+    grid.insertAdjacentHTML('beforeend', `
+      <div class="ct-card ${cls}" title="${escapeHtml(p.note)}">
+        <div class="ct-sample" style="background:${cssVal(p.bg, '#fff')};color:${cssVal(p.fg, '#000')}">가나다 Aa</div>
+        <div class="ct-info"><span>${escapeHtml(p.label)}</span><b>${r.toFixed(1)}</b><em>${grade === 'fail' ? '미달' : grade === 'AA-large' ? '큰 글자만' : grade}</em></div>
+      </div>`);
+  }
+  wrap.append(grid);
+  return wrap;
 }
 
 /* --- 타이포그래피 --- */
@@ -197,7 +274,7 @@ function sectionTypography(project, viewport) {
     ? ` · 반응형 감지 T≤${bps.tablet || '?'} / M≤${bps.phone || '?'}px`
     : '';
   const vpNote = viewport === 'tablet' ? ' · 태블릿 뷰' : viewport === 'phone' ? ' · 모바일 뷰' : '';
-  const sec = section(project, 'typography', 'Typography', `${escapeHtml(fam)} · 본문 ${escapeHtml(h.body.size)}${bpNote}${vpNote}`);
+  const sec = section(project, 'typography', 'Typography', `${fam} · 본문 ${h.body.size}${bpNote}${vpNote}`);
   for (const item of h.hierarchy) {
     const size = tierValue(item, viewport, 'size');
     const lineHeight = tierValue(item, viewport, 'lineHeight');
@@ -339,472 +416,84 @@ function sectionSpacing(project) {
       <div class="shadow-card" style="box-shadow:${cssVal(d.value, 'none')}">${escapeHtml(d.id)}</div>`);
   }
   sec.append(sGrid);
+
+  if (project.motion?.length) {
+    sec.insertAdjacentHTML('beforeend', `<div class="pv-group-label">Motion — 마우스를 올리면 해당 시간·가속으로 움직입니다</div>`);
+    const mGrid = document.createElement('div');
+    mGrid.className = 'motion-grid';
+    const ease = project.motion.find((m) => m.id.startsWith('ease'))?.value || 'ease';
+    for (const d of project.motion) {
+      const isEase = d.id.startsWith('ease');
+      mGrid.insertAdjacentHTML('beforeend', `
+        <div class="motion-card">
+          <div class="motion-track"><span class="motion-dot" style="transition:transform ${cssVal(isEase ? '600ms' : d.value, '200ms')} ${cssVal(isEase ? d.value : ease, 'ease')}"></span></div>
+          <div class="motion-id">${escapeHtml(d.id)}</div><div class="motion-val">${escapeHtml(d.value)}</div>
+        </div>`);
+    }
+    sec.append(mGrid);
+  }
+
+  if (project.zindex?.length) {
+    sec.insertAdjacentHTML('beforeend', `<div class="pv-group-label">Z-index — 겹침 순서</div>`);
+    const zRow = document.createElement('div');
+    zRow.className = 'z-stack';
+    const sorted = [...project.zindex].sort((a, b) => (parseFloat(a.value) || 0) - (parseFloat(b.value) || 0));
+    sorted.forEach((d, i) => {
+      zRow.insertAdjacentHTML('beforeend', `<div class="z-layer" style="margin-left:${i * 22}px"><span>${escapeHtml(d.id)}</span><b>${escapeHtml(d.value)}</b></div>`);
+    });
+    sec.append(zRow);
+  }
   return sec;
 }
 
-/* --- 컴포넌트 --- */
+/* --- 컴포넌트 (공통 + 사이트 종류별 킷) --- */
+// 토큰 값만 바뀐 경우에는 기존 DOM을 재사용한다 — CSS 변수만 바뀌면 되고, 열어 둔 탭·입력 상태가 유지된다.
+let compCache = { sig: '', node: null };
+
+function componentsSignature(project) {
+  const kits = activeKits(project);
+  return kits.map((k) => `${k.id}:${k.components.filter((c) => isComponentOn(project, c.id)).map((c) => c.id).join(',')}`).join('|');
+}
+
 function sectionComponents(project) {
-  const c = project.preview.components;
-  const count = Object.values(c).filter(Boolean).length;
-  const sec = section(project, 'components', 'Components', `${count}개 그룹`);
-  const none = !Object.values(c).some(Boolean);
-  if (none) {
-    sec.insertAdjacentHTML('beforeend', `<div class="adj-note" style="color:inherit;opacity:.6">좌측 패널에서 표시할 컴포넌트를 선택하세요.</div>`);
-    return sec;
-  }
+  const sig = componentsSignature(project);
+  if (compCache.node && compCache.sig === sig) return compCache.node;
 
-  if (c.buttons) {
-    const g = compGroup('Buttons');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="comp-row">
-        <button class="pv-btn pv-btn-primary">주요 행동</button>
-        <button class="pv-btn pv-btn-secondary">보조 행동</button>
-        <button class="pv-btn pv-btn-outline">외곽선</button>
-        <button class="pv-btn pv-btn-ghost">고스트</button>
-        <button class="pv-btn pv-btn-primary" disabled>비활성</button>
-      </div>
-      <div class="comp-row" style="margin-top:10px">
-        <button class="pv-btn pv-btn-primary pv-btn-sm">작게</button>
-        <button class="pv-btn pv-btn-primary">보통</button>
-        <button class="pv-btn pv-btn-primary pv-btn-lg">크게</button>
-      </div>`);
-    sec.append(g);
-  }
+  const kits = activeKits(project);
+  const shownTotal = kits.reduce((n, k) => n + k.components.filter((c) => isComponentOn(project, c.id)).length, 0);
+  const sec = section(project, 'components', 'Components', `${shownTotal}개 표시 · ${kits.map((k) => k.label).join(' + ')}`);
 
-  if (c.inputs) {
-    const g = compGroup('Inputs');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="comp-row" style="align-items:flex-start">
-        <label class="pv-field">
-          <span>이메일</span>
-          <input class="pv-input" type="email" placeholder="name@example.com">
-        </label>
-        <label class="pv-field is-error">
-          <span>비밀번호</span>
-          <input class="pv-input" type="text" value="짧은비밀번호">
-          <span class="pv-field-error">8자 이상 입력하세요</span>
-        </label>
-        <label class="pv-field">
-          <span>포커스 상태</span>
-          <input class="pv-input" type="text" placeholder="클릭해 보세요">
-        </label>
-      </div>`);
-    sec.append(g);
+  for (const kit of kits) {
+    const shown = kit.components.filter((c) => isComponentOn(project, c.id));
+    const head = document.createElement('div');
+    head.className = 'kit-head';
+    head.id = `kit-${kit.id}`;
+    head.innerHTML = `<span class="kit-head-name">${escapeHtml(kit.id === 'common' ? '공통 에셋' : `${kit.label} 에셋`)}</span>
+      <span class="kit-head-desc">${escapeHtml(kit.desc || '')}</span>
+      <span class="kit-head-count">${shown.length} / ${kit.components.length}</span>`;
+    sec.append(head);
+    if (!shown.length) {
+      sec.insertAdjacentHTML('beforeend', `<div class="pv-hint">표시할 항목이 없습니다 — 좌측 '컴포넌트' 패널에서 켜세요.</div>`);
+      continue;
+    }
+    for (const c of shown) {
+      const g = compGroup(c.title, c.label);
+      g.id = `comp-${c.id}`;
+      try {
+        g.insertAdjacentHTML('beforeend', c.html());
+        c.wire?.(g);
+      } catch (err) {
+        g.insertAdjacentHTML('beforeend', `<div class="pv-hint">이 컴포넌트를 그리지 못했습니다: ${escapeHtml(err.message || String(err))}</div>`);
+      }
+      sec.append(g);
+    }
   }
-
-  if (c.cards) {
-    const g = compGroup('Cards');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="comp-row">
-        <div class="pv-card">
-          <h4>카드 제목</h4>
-          <p>추출된 디자인 시스템의 표면색·테두리·라디우스·타이포가 그대로 적용됩니다.</p>
-          <button class="pv-btn pv-btn-primary pv-btn-sm">자세히 보기</button>
-        </div>
-        <div class="pv-card">
-          <h4>다른 카드</h4>
-          <p>본문 문단의 행간과 글자 크기도 토큰을 따릅니다.</p>
-          <button class="pv-btn pv-btn-outline pv-btn-sm">외곽선 버튼</button>
-        </div>
-      </div>`);
-    sec.append(g);
-  }
-
-  if (c.badges) {
-    const g = compGroup('Badges');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="comp-row">
-        <span class="pv-badge pv-badge-primary">Primary</span>
-        <span class="pv-badge pv-badge-neutral">Neutral</span>
-        <span class="pv-badge pv-badge-success">Success</span>
-        <span class="pv-badge pv-badge-warn">Warning</span>
-        <span class="pv-badge pv-badge-danger">Danger</span>
-      </div>`);
-    sec.append(g);
-  }
-
-  if (c.alerts) {
-    const g = compGroup('Alerts');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="comp-row" style="flex-direction:column;align-items:flex-start;gap:10px">
-        <div class="pv-alert pv-alert-success"><span>✓</span><div><b>저장되었습니다</b>변경사항이 안전하게 보관되었습니다.</div></div>
-        <div class="pv-alert pv-alert-warn"><span>!</span><div><b>주의가 필요합니다</b>일부 항목을 확인해 주세요.</div></div>
-        <div class="pv-alert pv-alert-danger"><span>✕</span><div><b>오류가 발생했습니다</b>다시 시도해 주세요.</div></div>
-        <div class="pv-alert pv-alert-info"><span>i</span><div><b>안내</b>새로운 기능이 추가되었습니다.</div></div>
-      </div>`);
-    sec.append(g);
-  }
-
-  if (c.tabs) {
-    const g = compGroup('Tabs');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="pv-tabs" data-tabs>
-        <div class="pv-tab-list">
-          <button type="button" class="pv-tab is-active">기본 정보</button>
-          <button type="button" class="pv-tab">상세 내용</button>
-          <button type="button" class="pv-tab">리뷰</button>
-        </div>
-        <div class="pv-tab-panel is-active">탭 패널입니다. 활성 탭의 컬러·폰트·테두리가 추출 토큰으로 적용됩니다. 클릭해 보세요.</div>
-        <div class="pv-tab-panel">두 번째 패널 — 본문 스타일(크기·행간)도 타이포 토큰을 따릅니다.</div>
-        <div class="pv-tab-panel">세 번째 패널 — 라이트/다크 토글과 조합해 확인할 수 있습니다.</div>
-      </div>`);
-    sec.append(g);
-  }
-
-  if (c.accordion) {
-    const g = compGroup('Accordion');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="pv-accordion">
-        <div class="pv-acc-item is-open">
-          <button type="button" class="pv-acc-head"><span>자주 묻는 질문입니다</span><span class="pv-acc-arrow">▼</span></button>
-          <div class="pv-acc-body">아코디언 본문입니다. 테두리·라디우스·간격(--stack-gap)이 토큰으로 적용됩니다. 클릭하면 접힙니다.</div>
-        </div>
-        <div class="pv-acc-item">
-          <button type="button" class="pv-acc-head"><span>결제는 어떻게 하나요?</span><span class="pv-acc-arrow">▼</span></button>
-          <div class="pv-acc-body">두 번째 항목 본문 — 기본은 접혀 있습니다.</div>
-        </div>
-        <div class="pv-acc-item">
-          <button type="button" class="pv-acc-head"><span>환불 규정이 궁금해요</span><span class="pv-acc-arrow">▼</span></button>
-          <div class="pv-acc-body">세 번째 항목 본문입니다.</div>
-        </div>
-      </div>`);
-    sec.append(g);
-  }
-
-  if (c.carousel) {
-    const g = compGroup('Carousel');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="pv-carousel" data-carousel>
-        <div class="pv-carousel-track">
-          <div class="pv-carousel-slide"><h5>슬라이드 1</h5><p>스크롤 스냅 캐러셀 — 카드 사이 간격은 --widget-gap 토큰입니다.</p></div>
-          <div class="pv-carousel-slide"><h5>슬라이드 2</h5><p>라디우스·그림자·타이포도 추출 토큰을 따릅니다.</p></div>
-          <div class="pv-carousel-slide"><h5>슬라이드 3</h5><p>화살표 버튼과 하단 도트로 이동할 수 있습니다.</p></div>
-          <div class="pv-carousel-slide"><h5>슬라이드 4</h5><p>마지막 슬라이드입니다.</p></div>
-        </div>
-        <div class="pv-carousel-dots">
-          <span class="pv-carousel-dot is-active"></span><span class="pv-carousel-dot"></span><span class="pv-carousel-dot"></span><span class="pv-carousel-dot"></span>
-        </div>
-        <div class="pv-carousel-nav">
-          <button type="button" class="pv-carousel-btn" data-car-prev title="이전">←</button>
-          <button type="button" class="pv-carousel-btn" data-car-next title="다음">→</button>
-        </div>
-      </div>`);
-    sec.append(g);
-  }
-
-  if (c.forms) {
-    const g = compGroup('Form Controls');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="pv-form-row">
-        <label class="pv-form-item"><span class="pv-switch"><input type="checkbox" checked><span class="pv-switch-track"></span><span class="pv-switch-knob"></span></span>알림 받기</label>
-        <label class="pv-form-item"><input type="checkbox" class="pv-check" checked>약관 동의</label>
-        <label class="pv-form-item"><input type="radio" name="pv-radio" class="pv-radio" checked>월간</label>
-        <label class="pv-form-item"><input type="radio" name="pv-radio" class="pv-radio">연간</label>
-        <select class="pv-select"><option>지역 선택</option><option>서울</option><option>부산</option><option>대구</option></select>
-      </div>`);
-    sec.append(g);
-  }
-
-  if (c.nav) {
-    const g = compGroup('Navigation');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="pv-breadcrumb" style="margin-bottom:14px">
-        <a href="#" onclick="return false">홈</a><span class="sep">/</span>
-        <a href="#" onclick="return false">서비스</a><span class="sep">/</span>
-        <span class="current">현재 페이지</span>
-      </div>
-      <div class="comp-row">
-        <div class="pv-pagination">
-          <button type="button" class="pv-page" disabled>‹</button>
-          <button type="button" class="pv-page is-current">1</button>
-          <button type="button" class="pv-page">2</button>
-          <button type="button" class="pv-page">3</button>
-          <span class="pv-page-ellipsis">…</span>
-          <button type="button" class="pv-page">12</button>
-          <button type="button" class="pv-page">›</button>
-        </div>
-      </div>`);
-    sec.append(g);
-  }
-
-  if (c.data) {
-    const g = compGroup('Data Display');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="pv-table-wrap" style="margin-bottom:16px">
-        <table class="pv-table">
-          <thead><tr><th>항목</th><th>상태</th><th class="num">금액</th></tr></thead>
-          <tbody>
-            <tr><td>정기 구독</td><td><span class="pv-badge pv-badge-success">활성</span></td><td class="num">₩12,000</td></tr>
-            <tr><td>추가 크레딧</td><td><span class="pv-badge pv-badge-warn">대기</span></td><td class="num">₩5,000</td></tr>
-            <tr><td>환불 요청</td><td><span class="pv-badge pv-badge-danger">거절</span></td><td class="num">-₩3,000</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="pv-progress">
-        <div class="pv-progress-label"><span>프로젝트 완성도</span><span>68%</span></div>
-        <div class="pv-progress-track"><div class="pv-progress-bar" style="width:68%"></div></div>
-      </div>`);
-    sec.append(g);
-  }
-
-  if (c.misc) {
-    const g = compGroup('Avatar · Divider · Chips');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="pv-avatar-row" style="margin-bottom:16px">
-        <span class="pv-avatar" style="width:28px;height:28px;font-size:11px">김</span>
-        <span class="pv-avatar" style="width:36px;height:36px">이</span>
-        <span class="pv-avatar" style="width:48px;height:48px;font-size:16px">박</span>
-        <span class="pv-avatar" style="width:36px;height:36px">+9</span>
-      </div>
-      <div class="comp-row" style="margin-bottom:16px">
-        <span class="pv-chip">디자인 <button type="button" class="pv-chip-x" title="제거">✕</button></span>
-        <span class="pv-chip">워드프레스 <button type="button" class="pv-chip-x" title="제거">✕</button></span>
-        <span class="pv-chip">Bricks <button type="button" class="pv-chip-x" title="제거">✕</button></span>
-      </div>
-      <hr class="pv-divider">`);
-    sec.append(g);
-  }
-
-  if (c.cards2) {
-    const g = compGroup('Icon Cards · Image Cards');
-    // 아이콘 카드 — 아이콘 + 제목 + 설명문
-    g.insertAdjacentHTML('beforeend', `
-      <div class="pv-iconcard-grid">
-        <div class="pv-iconcard">
-          <div class="pv-iconcard-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h7l-1 8 10-12h-7l1-8z"/></svg></div>
-          <h5>빠른 설정</h5>
-          <p>디자인 시스템을 몇 분 만에 사이트에 적용할 수 있습니다.</p>
-        </div>
-        <div class="pv-iconcard">
-          <div class="pv-iconcard-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
-          <h5>안전한 저장</h5>
-          <p>모든 토큰은 프로젝트 JSON으로 보관되고 언제든 되돌릴 수 있습니다.</p>
-        </div>
-        <div class="pv-iconcard">
-          <div class="pv-iconcard-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15v3"/><path d="M11 10v8"/><path d="M15 13v5"/><path d="M19 6v12"/></svg></div>
-          <h5>성장 지표</h5>
-          <p>일관된 토큰 사용으로 유지보수 비용이 줄어듭니다.</p>
-        </div>
-      </div>
-      <div class="pv-imgcard-grid" style="margin-top:22px">
-        <div class="pv-imgcard">
-          <div class="pv-imgcard-media"><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice"><rect width="400" height="300" fill="var(--p-primary-soft, #e8f0fe)"/><circle cx="315" cy="72" r="34" fill="var(--p-primary, #4c8dff)" opacity=".9"/><path d="M0 232 L110 128 L190 212 L272 138 L400 252 L400 300 L0 300 Z" fill="var(--p-primary, #4c8dff)" opacity=".22"/><path d="M0 262 L140 168 L240 242 L400 168 L400 300 L0 300 Z" fill="var(--p-primary, #4c8dff)" opacity=".42"/></svg></div>
-          <h5>산맥처럼 쌓은 기록</h5>
-          <p class="pv-imgcard-meta">여행 · 2026.09</p>
-          <p>테두리 없는 이미지 카드 형태입니다. 이미지 자체가 카드 역할을 합니다.</p>
-        </div>
-        <div class="pv-imgcard">
-          <div class="pv-imgcard-media"><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice"><rect width="400" height="300" fill="var(--p-primary-soft, #e8f0fe)"/><path d="M0 150 Q 60 100 120 150 T 240 150 T 360 150 T 480 150 V300 H0 Z" fill="var(--p-primary, #4c8dff)" opacity=".3"/><path d="M0 190 Q 66 146 132 190 T 264 190 T 396 190 V300 H0 Z" fill="var(--p-primary, #4c8dff)" opacity=".5"/><circle cx="320" cy="66" r="26" fill="var(--p-primary, #4c8dff)" opacity=".85"/></svg></div>
-          <h5>물결 위의 하루</h5>
-          <p class="pv-imgcard-meta">라이프스타일 · 2026.08</p>
-          <p>이미지 영역은 SVG 플레이스홀더로, 실제 사이트에서는 썸네일로 교체됩니다.</p>
-        </div>
-        <div class="pv-imgcard">
-          <div class="pv-imgcard-media"><svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice"><rect width="400" height="300" fill="var(--p-primary-soft, #e8f0fe)"/><rect x="40" y="170" width="70" height="90" rx="10" fill="var(--p-primary, #4c8dff)" opacity=".35"/><rect x="130" y="120" width="70" height="140" rx="10" fill="var(--p-primary, #4c8dff)" opacity=".55"/><rect x="220" y="80" width="70" height="180" rx="10" fill="var(--p-primary, #4c8dff)" opacity=".8"/><circle cx="330" cy="70" r="22" fill="var(--p-primary, #4c8dff)" opacity=".9"/></svg></div>
-          <h5>도시의 스카이라인</h5>
-          <p class="pv-imgcard-meta">아키텍처 · 2026.07</p>
-          <p>타이틀·메타·본문 크기와 색은 모두 추출 토큰을 따릅니다.</p>
-        </div>
-      </div>`);
-    sec.append(g);
-  }
-
-  if (c.content) {
-    const g = compGroup('Stats · CTA · Quote');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="pv-stats" style="margin-bottom:24px">
-        <div class="pv-stat"><div class="pv-stat-num">12<small>종</small></div><div class="pv-stat-label">컴포넌트 프리셋</div></div>
-        <div class="pv-stat"><div class="pv-stat-num">47<small>+</small></div><div class="pv-stat-label">디자인 토큰</div></div>
-        <div class="pv-stat"><div class="pv-stat-num">5<small>개</small></div><div class="pv-stat-label">빌더 내보내기</div></div>
-      </div>
-      <div class="pv-cta" style="margin-bottom:24px">
-        <div>
-          <h4>디자인 시스템을 사이트에 바로 적용하세요</h4>
-          <p>추출한 토큰을 Bricks·Elementor·GreenShift로 내보낼 수 있습니다.</p>
-        </div>
-        <button class="pv-btn pv-btn-primary">지금 시작하기</button>
-      </div>
-      <blockquote class="pv-quote">
-        <div class="pv-quote-text">추출하고 조정하고 발행까지, 한 화면에서 끝납니다. 사이트의 디자인 언어를 그대로 물려받은 토큰 세트로 일관성을 유지하세요.</div>
-        <div class="pv-quote-author"><span class="pv-avatar">디</span><span>디자인 시스템 가이드에서</span></div>
-      </blockquote>`);
-    sec.append(g);
-  }
-
-  if (c.overlay) {
-    const g = compGroup('Modal · Tooltip · Dropdown');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="comp-row" style="align-items:flex-start;gap:36px;flex-wrap:wrap">
-        <div class="pv-modal-demo" data-modal-demo>
-          <button class="pv-btn pv-btn-primary pv-btn-sm" data-modal-open>모달 열기</button>
-          <div class="pv-modal-backdrop" data-modal-backdrop>
-            <div class="pv-modal">
-              <div class="pv-modal-icon">?</div>
-              <h5>디자인 시스템을 초기화할까요?</h5>
-              <p>모든 조정값이 사라집니다. 계속하기 전에 project.json으로 저장하는 것을 권장합니다.</p>
-              <div class="pv-modal-actions">
-                <button class="pv-btn pv-btn-ghost pv-btn-sm" data-modal-close>취소</button>
-                <button class="pv-btn pv-btn-primary pv-btn-sm" data-modal-close>초기화</button>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div style="display:flex;flex-direction:column;gap:22px;align-items:flex-start;padding-top:8px">
-          <div class="pv-tooltip-wrap">
-            <button class="pv-btn pv-btn-outline pv-btn-sm">여기에 올려보세요</button>
-            <span class="pv-tooltip">툴팁 — hover 시 표시</span>
-          </div>
-          <div class="pv-dropdown" data-dropdown>
-            <button class="pv-btn pv-btn-secondary pv-btn-sm" data-dd-toggle>내 메뉴 ▾</button>
-            <div class="pv-dropdown-menu">
-              <button class="pv-dropdown-item" type="button"><span class="pv-dropdown-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg></span>프로필<small>Shift+P</small></button>
-              <button class="pv-dropdown-item" type="button"><span class="pv-dropdown-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.06-.4.1-.8.1-1.2z"/></svg></span>설정</button>
-              <button class="pv-dropdown-item" type="button"><span class="pv-dropdown-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v12H7l-3 3z"/></svg></span>문의하기</button>
-              <div class="pv-dropdown-sep"></div>
-              <button class="pv-dropdown-item danger" type="button"><span class="pv-dropdown-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5V9l7-6 7 6v12h-4"/><path d="M9 21v-6h6v6"/></svg></span>로그아웃</button>
-            </div>
-          </div>
-        </div>
-      </div>`);
-    sec.append(g);
-  }
-
-  if (c.pricing) {
-    const g = compGroup('Pricing');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="pv-pricing-grid">
-        <div class="pv-price-card">
-          <div class="pv-price-name">스타터</div>
-          <div class="pv-price-amount">₩0</div>
-          <div class="pv-price-period">영구 무료</div>
-          <ul class="pv-price-features">
-            <li><span class="ck">✓</span>토큰 추출 1개 프로젝트</li>
-            <li><span class="ck">✓</span>컴포넌트 미리보기</li>
-            <li><span class="no">✕</span>빌더 내보내기</li>
-            <li><span class="no">✕</span>다크모드 토큰</li>
-          </ul>
-          <button class="pv-btn pv-btn-outline pv-btn-sm" style="width:100%">무료로 시작</button>
-        </div>
-        <div class="pv-price-card is-featured">
-          <div class="pv-price-badge">인기</div>
-          <div class="pv-price-name">프로</div>
-          <div class="pv-price-amount">₩12,000<small>/월</small></div>
-          <div class="pv-price-period">연간 결제 시 20% 할인</div>
-          <ul class="pv-price-features">
-            <li><span class="ck">✓</span>프로젝트 무제한</li>
-            <li><span class="ck">✓</span>빌더 5종 내보내기</li>
-            <li><span class="ck">✓</span>다크모드·반응형 토큰</li>
-            <li><span class="ck">✓</span>GreenShift 직접 적용</li>
-          </ul>
-          <button class="pv-btn pv-btn-primary pv-btn-sm" style="width:100%">프로 시작하기</button>
-        </div>
-        <div class="pv-price-card">
-          <div class="pv-price-name">팀</div>
-          <div class="pv-price-amount">₩39,000<small>/월</small></div>
-          <div class="pv-price-period">좌석 5개 포함</div>
-          <ul class="pv-price-features">
-            <li><span class="ck">✓</span>프로의 모든 기능</li>
-            <li><span class="ck">✓</span>토큰 히스토리·롤백</li>
-            <li><span class="ck">✓</span>팀 워크스페이스</li>
-            <li><span class="ck">✓</span>우선 지원</li>
-          </ul>
-          <button class="pv-btn pv-btn-outline pv-btn-sm" style="width:100%">팀 문의</button>
-        </div>
-      </div>`);
-    sec.append(g);
-  }
-
-  if (c.flow) {
-    const g = compGroup('Stepper · Timeline');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="pv-stepper">
-        <div class="pv-step is-done"><div class="pv-step-dot">✓</div><div class="pv-step-label">템플릿 선택</div><div class="pv-step-sub">완료</div></div>
-        <div class="pv-step is-done"><div class="pv-step-dot">✓</div><div class="pv-step-label">토큰 조정</div><div class="pv-step-sub">완료</div></div>
-        <div class="pv-step is-active"><div class="pv-step-dot">3</div><div class="pv-step-label">미리보기 검수</div><div class="pv-step-sub">진행 중</div></div>
-        <div class="pv-step"><div class="pv-step-dot">4</div><div class="pv-step-label">빌더 내보내기</div><div class="pv-step-sub">대기</div></div>
-      </div>
-      <div class="pv-timeline">
-        <div class="pv-timeline-item">
-          <div class="pv-timeline-dot"></div>
-          <div class="pv-timeline-date">2026.09.28</div>
-          <h6>사이트 디자인 시스템 추출</h6>
-          <p>레퍼런스 사이트에서 컬러·타이포·레이아웃 토큰을 추출했습니다.</p>
-        </div>
-        <div class="pv-timeline-item">
-          <div class="pv-timeline-dot"></div>
-          <div class="pv-timeline-date">2026.10.03</div>
-          <h6>반응형 토큰 확장</h6>
-          <p>태블릿·모바일 폰트 크기와 섹션 여백 토큰이 추가되었습니다.</p>
-        </div>
-        <div class="pv-timeline-item">
-          <div class="pv-timeline-dot"></div>
-          <div class="pv-timeline-date">2026.10.05</div>
-          <h6>컴포넌트 라이브러리 23종</h6>
-          <p>모달·가격표·타임라인 등 실무 위젯이 추가되었습니다.</p>
-        </div>
-        <div class="pv-timeline-item is-muted">
-          <div class="pv-timeline-dot"></div>
-          <div class="pv-timeline-date">예정</div>
-          <h6>빌더 실사이트 검증</h6>
-          <p>Elementor·Divi·Builderius 임포트 검증이 남아 있습니다.</p>
-        </div>
-      </div>`);
-    sec.append(g);
-  }
-
-  if (c.misc2) {
-    const g = compGroup('Social · List Group · Newsletter');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="pv-social-row" style="margin-bottom:20px">
-        <button class="pv-social" type="button" title="X"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 3h3.1l-6.8 7.8L21.8 21h-6.3l-4.9-6.4L5 21H1.9l7.3-8.3L2.2 3h6.4l4.4 5.9L17.5 3zm-1.1 16.1h1.7L7.7 4.8H5.9l10.5 14.3z"/></svg></button>
-        <button class="pv-social" type="button" title="Facebook"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M14 8.5V6.8c0-.8.2-1.3 1.4-1.3H17V2.6C16.4 2.5 15.4 2.5 14.4 2.5c-2.6 0-4.4 1.6-4.4 4.5v1.5H7v3.4h3V21h4v-9.1h2.8l.4-3.4H14z"/></svg></button>
-        <button class="pv-social" type="button" title="Instagram"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r="1.1" fill="currentColor" stroke="none"/></svg></button>
-        <button class="pv-social" type="button" title="YouTube"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M21.6 7.2a2.5 2.5 0 0 0-1.8-1.8C18.2 5 12 5 12 5s-6.2 0-7.8.4A2.5 2.5 0 0 0 2.4 7.2 26 26 0 0 0 2 12a26 26 0 0 0 .4 4.8 2.5 2.5 0 0 0 1.8 1.8c1.6.4 7.8.4 7.8.4s6.2 0 7.8-.4a2.5 2.5 0 0 0 1.8-1.8A26 26 0 0 0 22 12a26 26 0 0 0-.4-4.8zM10 15V9l5.2 3L10 15z"/></svg></button>
-        <button class="pv-social" type="button" title="LinkedIn"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4.98 3.5A2.5 2.5 0 1 0 5 8.5a2.5 2.5 0 0 0-.02-5zM3 9.5h4V21H3zM9.5 9.5h3.8v1.6h.05a4.2 4.2 0 0 1 3.75-2c4 0 4.75 2.6 4.75 6V21h-4v-5.3c0-1.3 0-3-1.8-3s-2.1 1.4-2.1 2.9V21h-4z"/></svg></button>
-        <button class="pv-social is-brand" type="button" title="브랜드색 버튼"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.8l-5.8 3 1.1-6.4L2.6 9.8l6.5-.9z"/></svg></button>
-      </div>
-      <div class="pv-listgroup" style="margin-bottom:22px">
-        <button class="pv-listitem" type="button"><span class="pv-listitem-ico">👤</span><span><span class="pv-listitem-title">계정 설정</span><br><span class="pv-listitem-sub">이메일·비밀번호·알림</span></span><span class="chev">›</span></button>
-        <button class="pv-listitem" type="button"><span class="pv-listitem-ico">🎨</span><span><span class="pv-listitem-title">테마 관리</span><br><span class="pv-listitem-sub">라이트·다크 토큰 세트</span></span><span class="chev">›</span></button>
-        <button class="pv-listitem" type="button"><span class="pv-listitem-ico">📦</span><span><span class="pv-listitem-title">내보내기 기록</span><br><span class="pv-listitem-sub">최근 30일</span></span><span class="chev">›</span></button>
-        <button class="pv-listitem" type="button"><span class="pv-listitem-ico">🔗</span><span><span class="pv-listitem-title">연동된 사이트</span><br><span class="pv-listitem-sub">2개 연결됨</span></span><span class="chev">›</span></button>
-      </div>
-      <div class="pv-newsletter" data-newsletter>
-        <h5>새 토큰 세트가 나오면 알려드릴게요</h5>
-        <p>월 1회, 디자인 시스템 업데이트 소식만 보냅니다.</p>
-        <form class="pv-newsletter-form">
-          <input class="pv-input" type="email" placeholder="name@example.com" required>
-          <button class="pv-btn pv-btn-primary" type="submit">구독</button>
-        </form>
-        <div class="pv-newsletter-note">구독은 언제든 해지할 수 있습니다.</div>
-        <div class="pv-newsletter-ok">✓ 구독해 주셔서 감사합니다! 확인 메일을 보냈습니다.</div>
-      </div>`);
-    sec.append(g);
-  }
-
-  if (c.header) {
-    const g = compGroup('Header Nav');
-    g.insertAdjacentHTML('beforeend', `
-      <div class="pv-header-demo">
-        <div class="pv-header-bar">
-          <div class="pv-header-logo"><span class="pv-header-logo-mark">D</span>DESIGN</div>
-          <nav class="pv-header-nav">
-            <a class="pv-header-link is-active" href="#" onclick="return false">홈</a>
-            <a class="pv-header-link" href="#" onclick="return false">기능</a>
-            <a class="pv-header-link" href="#" onclick="return false">가격</a>
-            <a class="pv-header-link" href="#" onclick="return false">문의</a>
-          </nav>
-          <button class="pv-btn pv-btn-primary pv-btn-sm">시작하기</button>
-        </div>
-        <div class="pv-header-sub">
-          <span>활성 링크는 프라이머리 밑줄 · 호버는 연한 배경 · 로고 마크도 토큰 색</span>
-          <span>max-width: var(--container-width)</span>
-        </div>
-      </div>`);
-    sec.append(g);
+  if (kits.length === 1) {
+    sec.insertAdjacentHTML('beforeend', `<div class="pv-hint">지금은 공통 에셋만 보입니다. 미리보기 위의 <b>사이트 종류</b>에서 쇼핑몰·강의·블로그 등을 고르면 그 종류에 필요한 에셋이 여기에 추가됩니다.</div>`);
   }
 
   wireInteractions(sec);
+  compCache = { sig, node: sec };
   return sec;
 }
 
@@ -883,9 +572,9 @@ function closeAllDropdowns(scope) {
   scope.querySelectorAll('[data-dropdown].is-open').forEach((d) => d.classList.remove('is-open'));
 }
 
-function compGroup(title) {
+function compGroup(title, label = '') {
   const div = document.createElement('div');
   div.className = 'comp-group';
-  div.innerHTML = `<div class="comp-group-title">${title}</div>`;
+  div.innerHTML = `<div class="comp-group-title">${escapeHtml(title)}${label ? `<span>${escapeHtml(label)}</span>` : ''}</div>`;
   return div;
 }

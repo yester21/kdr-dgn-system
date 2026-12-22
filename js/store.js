@@ -61,6 +61,26 @@ function normDim(d, i, prefix) {
   };
 }
 
+const DEFAULT_MOTION = [
+  { id: 'duration-fast', value: '120ms' },
+  { id: 'duration-base', value: '200ms' },
+  { id: 'duration-slow', value: '320ms' },
+  { id: 'ease-standard', value: 'cubic-bezier(0.2, 0, 0, 1)' },
+  { id: 'ease-out', value: 'cubic-bezier(0, 0, 0.2, 1)' },
+];
+const DEFAULT_ZINDEX = [
+  { id: 'z-dropdown', value: '100' },
+  { id: 'z-sticky', value: '200' },
+  { id: 'z-overlay', value: '900' },
+  { id: 'z-modal', value: '1000' },
+  { id: 'z-toast', value: '1100' },
+];
+
+function normDimList(list, defaults) {
+  const src = Array.isArray(list) ? list : defaults;
+  return src.map((d) => ({ id: String(d?.id || 'token'), value: String(d?.value ?? '') }));
+}
+
 // 외부/저장된 project.json을 현 스키마로 방어적으로 정규화
 export function normalizeProject(input) {
   const p = input || {};
@@ -121,10 +141,16 @@ export function normalizeProject(input) {
           { id: 'widget-gap', value: '24px' },
           { id: 'stack-gap', value: '12px' },
         ],
+    motion: normDimList(p.motion, DEFAULT_MOTION),
+    zindex: normDimList(p.zindex, DEFAULT_ZINDEX),
+    // 사이트·앱 종류 (쇼핑몰·강의·블로그…) — 종류별 에셋 표시에 사용
+    siteTypes: Array.isArray(p.siteTypes)
+      ? [...new Set(p.siteTypes.filter((t) => typeof t === 'string' && /^[a-z][\w-]{0,23}$/.test(t)))]
+      : [],
     fonts: Array.isArray(p.fonts)
       ? p.fonts.map((f) => ({
           family: String(f?.family || ''),
-          weights: Array.isArray(f?.weights) ? f.weights.map(Number).filter(Boolean) : [],
+          weights: Array.isArray(f?.weights) ? f.weights.map(Number).filter((w) => w >= 100 && w <= 900) : [],
           source: f?.source === 'google' || f?.source === 'upload' ? f.source : 'system',
           cssUrl: String(f?.cssUrl || ''),
         }))
@@ -132,27 +158,11 @@ export function normalizeProject(input) {
     preview: {
       theme: p.preview?.theme === 'dark' ? 'dark' : 'light',
       viewport: p.preview?.viewport === 'tablet' || p.preview?.viewport === 'phone' ? p.preview.viewport : 'desktop',
-      components: {
-        buttons: p.preview?.components?.buttons !== false,
-        inputs: p.preview?.components?.inputs !== false,
-        cards: p.preview?.components?.cards !== false,
-        badges: p.preview?.components?.badges !== false,
-        alerts: p.preview?.components?.alerts !== false,
-        tabs: p.preview?.components?.tabs !== false,
-        accordion: p.preview?.components?.accordion !== false,
-        carousel: p.preview?.components?.carousel !== false,
-        forms: p.preview?.components?.forms !== false,
-        nav: p.preview?.components?.nav !== false,
-        data: p.preview?.components?.data !== false,
-        misc: p.preview?.components?.misc !== false,
-        cards2: p.preview?.components?.cards2 !== false,
-        content: p.preview?.components?.content !== false,
-        overlay: p.preview?.components?.overlay !== false,
-        pricing: p.preview?.components?.pricing !== false,
-        flow: p.preview?.components?.flow !== false,
-        misc2: p.preview?.components?.misc2 !== false,
-        header: p.preview?.components?.header !== false,
-      },
+      // 컴포넌트 표시 여부 — false만 저장 의미가 있다(없는 키 = 표시). 킷에 새 컴포넌트가 추가돼도 기본 표시.
+      components: Object.fromEntries(
+        Object.entries(p.preview?.components || {})
+          .filter(([k, v]) => /^[\w-]{1,48}$/.test(k) && typeof v === 'boolean'),
+      ),
     },
     export: {
       prefix: String(p.export?.prefix || 'ds'),
@@ -168,11 +178,18 @@ export function normalizeProject(input) {
   };
 }
 
+const HISTORY_MAX = 60;
+const HISTORY_COALESCE_MS = 700; // 이 시간 안의 연속 편집(타이핑·색 드래그)은 되돌리기 1단계로 묶는다
+const NO_HISTORY_TAGS = new Set(['theme', 'viewport']);
+
 export class Store {
   constructor(initial) {
     this.project = normalizeProject(initial);
     this.listeners = new Map();
     this.saveTimer = null;
+    this.past = [];
+    this.future = [];
+    this.lastSnapAt = 0;
   }
 
   on(event, fn) {
@@ -186,7 +203,17 @@ export class Store {
     if (set) for (const fn of set) fn(payload);
   }
 
+  snapshot(force = false) {
+    const now = Date.now();
+    if (!force && now - this.lastSnapAt < HISTORY_COALESCE_MS) { this.lastSnapAt = now; return; }
+    this.lastSnapAt = now;
+    this.past.push(JSON.stringify(this.project));
+    if (this.past.length > HISTORY_MAX) this.past.shift();
+    this.future.length = 0;
+  }
+
   update(mutator, opts = {}) {
+    if (!NO_HISTORY_TAGS.has(opts.tag)) this.snapshot(opts.tag !== 'adjust-value');
     mutator(this.project);
     this.persist();
     // tag를 반드시 전달 — app.js가 'adjust-value' 태그로 조정 패널 재렌더(포커스 손실)를 막는다
@@ -194,9 +221,26 @@ export class Store {
   }
 
   replace(project) {
+    this.snapshot(true);
     this.project = normalizeProject(project);
     this.persist();
     this.emit('project', { section: null, tag: null, replaced: true });
+  }
+
+  get canUndo() { return this.past.length > 0; }
+  get canRedo() { return this.future.length > 0; }
+
+  undo() { return this.travel(this.past, this.future); }
+  redo() { return this.travel(this.future, this.past); }
+
+  travel(from, to) {
+    if (!from.length) return false;
+    to.push(JSON.stringify(this.project));
+    this.project = normalizeProject(JSON.parse(from.pop()));
+    this.lastSnapAt = 0;
+    this.persist();
+    this.emit('project', { section: null, tag: 'history', replaced: true });
+    return true;
   }
 
   persist() {
@@ -205,7 +249,7 @@ export class Store {
       try {
         localStorage.setItem(LS_KEY, JSON.stringify(this.project));
       } catch (e) {
-        // 용량 초과 등 — 조용히 무시 (JSON 저장으로 대체 가능)
+        this.emit('persist-error', e);
       }
     }, 250);
   }

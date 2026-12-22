@@ -6,10 +6,12 @@ import { extractDesignSystem } from './extract.js';
 import { ensureDarkValues } from './scale.js';
 import { renderPreview, applyTokens } from './preview.js';
 import { renderAdjust } from './adjust.js';
-import { exportZip, exportProjectJson } from './export.js';
+import { exportZip, exportProjectJson, exportSingleFile } from './export.js';
+import { buildExports } from './exporters.js';
+import { TYPE_KITS } from './kit/index.js';
 import { applyToGreenShift } from './rest.js';
 import { SAMPLE_PROJECT } from './sample.js';
-import { readTextFile, download, jsonBlob, debounce } from './util.js';
+import { readTextFile, debounce } from './util.js';
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -24,7 +26,9 @@ function toast(msg, kind = 'ok') {
   const el = document.createElement('div');
   el.className = `toast ${kind}`;
   el.textContent = msg;
-  $('#toast-area').append(el);
+  const area = $('#toast-area');
+  while (area.children.length >= 3) area.firstElementChild.remove();
+  area.append(el);
   setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; }, 2600);
   setTimeout(() => el.remove(), 3000);
 }
@@ -38,7 +42,7 @@ function openModal({ title, build, actions = [] }) {
   back.innerHTML = `
     <div class="modal" role="dialog" aria-modal="true">
       <div class="modal-head"><span class="modal-title"></span>
-        <button class="icon-btn" data-close>✕</button></div>
+        <button class="icon-btn" data-close aria-label="닫기">✕</button></div>
       <div class="modal-body"></div>
       <div class="modal-foot"></div>
     </div>`;
@@ -46,7 +50,14 @@ function openModal({ title, build, actions = [] }) {
   const body = back.querySelector('.modal-body');
   build?.(body);
   const foot = back.querySelector('.modal-foot');
-  const close = () => back.remove();
+  const opener = document.activeElement;
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  const close = () => {
+    back.remove();
+    document.removeEventListener('keydown', onKey);
+    opener?.focus?.();
+  };
+  document.addEventListener('keydown', onKey);
   for (const a of actions) {
     const btn = document.createElement('button');
     btn.className = `btn ${a.class || 'btn-ghost'}`;
@@ -69,7 +80,7 @@ function repaintPreview() {
   canvas.dataset.theme = theme;
   applyTokens(canvas, store.project, theme);
   renderPreview(canvas, store.project, {
-    onCopyColor: (t) => toast(`${t.name} — ${t.value} 복사됨`, 'ok'),
+    onCopyColor: (t, copied) => toast(`${t.name} — ${copied} 복사됨`, 'ok'),
   });
 }
 
@@ -78,6 +89,9 @@ function repaintAdjust() {
     toast,
     onExportZip: () => doExportZip(),
     onExportProject: () => { exportProjectJson(store.project); toast('project.json을 저장했습니다', 'ok'); },
+    onPeekFiles: () => openFilesModal(),
+    onToggleSiteType: (id) => toggleSiteType(id),
+    onJumpTo: (elId) => jumpTo(elId),
     onApplyGreenShift: (url, login, pass, report) => {
       applyToGreenShift(store.project, url, login, pass, report).catch((e) => report(`오류: ${e.message}`, 'error'));
     },
@@ -90,7 +104,82 @@ store.on('project', (e) => {
   repaintPreviewDebounced();
   if (e.tag !== 'adjust-value') repaintAdjust();
   updateHeaderMeta();
+  renderTypeBar();
+  updateHistoryButtons();
+  if (e.replaced) syncToolbarToggles();
 });
+store.on('persist-error', () => toast('브라우저 저장 공간이 부족해 자동 저장하지 못했습니다 — 상단 "저장"으로 파일을 받아 두세요', 'warn'));
+
+/* ---------- 되돌리기 / 다시 실행 ---------- */
+
+function updateHistoryButtons() {
+  $('#btn-undo').disabled = !store.canUndo;
+  $('#btn-redo').disabled = !store.canRedo;
+}
+$('#btn-undo').addEventListener('click', () => { if (store.undo()) toast('되돌렸습니다'); });
+$('#btn-redo').addEventListener('click', () => { if (store.redo()) toast('다시 실행했습니다'); });
+document.addEventListener('keydown', (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  const key = e.key.toLowerCase();
+  if (key !== 'z' && key !== 'y') return;
+  // 입력 중에는 브라우저의 글자 단위 실행 취소를 그대로 둔다
+  if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  e.preventDefault();
+  if (key === 'y' || e.shiftKey) $('#btn-redo').click(); else $('#btn-undo').click();
+});
+
+/* ---------- 사이트·앱 종류 ---------- */
+
+function renderTypeBar() {
+  const wrap = $('#type-bar-chips');
+  const on = new Set(store.project.siteTypes);
+  const common = document.createElement('span');
+  common.className = 'type-chip is-fixed';
+  common.textContent = '공통';
+  common.title = '공통 에셋은 항상 포함됩니다';
+  const chips = [common];
+  for (const kit of TYPE_KITS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = `type-chip${on.has(kit.id) ? ' is-active' : ''}`;
+    b.setAttribute('aria-pressed', on.has(kit.id) ? 'true' : 'false');
+    b.title = kit.desc || '';
+    b.textContent = kit.label;
+    b.addEventListener('click', () => toggleSiteType(kit.id));
+    chips.push(b);
+  }
+  wrap.replaceChildren(...chips);
+}
+
+function toggleSiteType(id) {
+  const kit = TYPE_KITS.find((k) => k.id === id);
+  if (!kit) return;
+  const adding = !store.project.siteTypes.includes(id);
+  store.update((pr) => {
+    pr.siteTypes = adding ? [...pr.siteTypes, id] : pr.siteTypes.filter((t) => t !== id);
+  }, { tag: 'site-type' });
+  if (adding) {
+    toast(`${kit.label} 에셋 ${kit.components.length}종을 추가했습니다`, 'ok');
+    jumpTo(`kit-${id}`, 140);
+  }
+}
+
+// 미리보기에서 해당 요소로 이동 (다시 그린 뒤 실행되도록 지연)
+function jumpTo(elId, delay = 0) {
+  spyLockUntil = Date.now() + 900 + delay;
+  setTimeout(() => {
+    const el = document.getElementById(elId);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.classList.add('is-flash');
+    setTimeout(() => el.classList.remove('is-flash'), 1200);
+  }, delay);
+}
+
+function syncToolbarToggles() {
+  for (const b of $('#theme-seg').children) b.classList.toggle('is-active', b.dataset.theme === store.project.preview.theme);
+  for (const b of $('#vp-seg').children) b.classList.toggle('is-active', b.dataset.viewport === (store.project.preview.viewport || 'desktop'));
+}
 
 function updateHeaderMeta() {
   $('#pv-project-name').textContent = store.project.meta.name || '새 프로젝트';
@@ -115,6 +204,7 @@ function renderNav() {
     btn.type = 'button';
     btn.className = `nav-chip${s.id === activeSection ? ' is-active' : ''}`;
     btn.textContent = s.label;
+    if (s.id === activeSection) btn.setAttribute('aria-current', 'true');
     btn.addEventListener('click', () => selectSection(s.id));
     nav.append(btn);
   }
@@ -124,14 +214,33 @@ function selectSection(id) {
   activeSection = id;
   renderNav();
   repaintAdjust();
+  $('#adjust-pane').scrollTop = 0;
   const target = $(`#sec-${id}`);
+  // 내보내기는 미리보기 섹션이 없다 — 보던 위치를 그대로 둔다
   if (target) {
+    spyLockUntil = Date.now() + 900;
     target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  } else if (id === 'export') {
-    // 내보내기는 미리보기 섹션 없음 — 상단으로
-    $('#pv-scroll').scrollTo({ top: 0, behavior: 'smooth' });
   }
 }
+
+// 미리보기를 스크롤하면 좌측 패널이 보고 있는 섹션을 따라간다.
+// (좌측에서 입력 중이거나 내보내기 탭일 때, 버튼으로 이동 중일 때는 건드리지 않는다)
+let spyLockUntil = 0;
+$('#pv-scroll').addEventListener('scroll', debounce(() => {
+  if (Date.now() < spyLockUntil || activeSection === 'export') return;
+  if ($('#side-panel').contains(document.activeElement) && document.activeElement.matches('input, textarea, select')) return;
+  const top = $('#pv-scroll').getBoundingClientRect().top + 120;
+  let current = null;
+  for (const s of SECTIONS) {
+    const el = $(`#sec-${s.id}`);
+    if (el && el.getBoundingClientRect().top <= top) current = s.id;
+  }
+  if (current && current !== activeSection) {
+    activeSection = current;
+    renderNav();
+    repaintAdjust();
+  }
+}, 120), { passive: true });
 
 /* ---------- 테마 토글 ---------- */
 
@@ -151,7 +260,6 @@ $('#vp-seg').addEventListener('click', (e) => {
   const viewport = btn.dataset.viewport;
   store.update((pr) => { pr.preview.viewport = viewport; }, { tag: 'viewport' });
   for (const b of $('#vp-seg').children) b.classList.toggle('is-active', b === btn);
-  document.querySelector('#sec-typography')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
 /* ---------- URL 가져오기 ---------- */
@@ -162,7 +270,9 @@ async function runExtraction(html, baseUrl, via) {
   });
   ensureDarkValues(project);
   store.replace(project);
+  const labels = project.siteTypes.map((id) => TYPE_KITS.find((k) => k.id === id)?.label).filter(Boolean);
   toast(`추출 완료 (${via}) — 좌측에서 조정하고 내보내세요`, 'ok');
+  if (labels.length) toast(`사이트 종류 추정: ${labels.join(' · ')} — 미리보기 위에서 바꿀 수 있습니다`);
 }
 
 $('#url-form').addEventListener('submit', async (e) => {
@@ -204,7 +314,7 @@ function openPasteModal(url) {
       setTimeout(() => ta.focus(), 50);
     },
     actions: [
-      { label: '취소' },
+      { label: '취소', onClick: (_b, close) => close() },
       {
         label: '분석 시작', class: 'btn-primary',
         onClick: async (body, close) => {
@@ -231,6 +341,77 @@ $('#btn-save').addEventListener('click', () => {
   exportProjectJson(store.project);
   toast('project.json을 저장했습니다', 'ok');
 });
+
+$('#btn-reset').addEventListener('click', () => {
+  openModal({
+    title: '샘플 프로젝트로 되돌릴까요?',
+    build: (body) => {
+      body.insertAdjacentHTML('beforeend', `<div class="adj-note">지금 프로젝트의 토큰·설정이 샘플 값으로 바뀝니다. 되돌리기(↶)로 복구할 수 있지만, 필요하면 먼저 <b>저장</b>으로 project.json을 받아 두세요.</div>`);
+    },
+    actions: [
+      { label: '취소', onClick: (_b, close) => close() },
+      { label: '샘플로 되돌리기', class: 'btn-primary', onClick: (_b, close) => {
+        close();
+        const sample = structuredClone(SAMPLE_PROJECT);
+        ensureDarkValues(sample);
+        store.replace(sample);
+        toast('샘플 프로젝트를 불러왔습니다', 'ok');
+      } },
+    ],
+  });
+});
+
+/* ---------- 내보낼 파일 미리보기 ---------- */
+
+function openFilesModal() {
+  let files;
+  try {
+    files = buildExports(store.project);
+  } catch (err) {
+    toast(`내보내기 오류: ${err.message || err}`, 'error');
+    return;
+  }
+  let current = files.find((f) => f.path === 'generic/tokens.css') || files[0];
+  openModal({
+    title: `내보낼 파일 ${files.length}개`,
+    build: (body) => {
+      body.classList.add('files-modal');
+      const list = document.createElement('div');
+      list.className = 'files-list';
+      const view = document.createElement('div');
+      view.className = 'files-view';
+      view.innerHTML = `<div class="files-view-head"><span class="files-path"></span>
+        <span><button class="btn btn-sm btn-ghost" data-copy>복사</button> <button class="btn btn-sm btn-ghost" data-dl>이 파일만 받기</button></span></div><pre tabindex="0"></pre>`;
+      const show = (f) => {
+        current = f;
+        view.querySelector('.files-path').textContent = f.path;
+        view.querySelector('pre').textContent = f.content;
+        for (const b of list.children) b.classList.toggle('is-active', b.dataset.path === f.path);
+      };
+      for (const f of files) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'files-item';
+        b.dataset.path = f.path;
+        b.textContent = f.path;
+        b.addEventListener('click', () => show(f));
+        list.append(b);
+      }
+      view.querySelector('[data-copy]').addEventListener('click', () => {
+        navigator.clipboard?.writeText(current.content)
+          .then(() => toast(`${current.path} 내용을 복사했습니다`, 'ok'))
+          .catch(() => toast('복사하지 못했습니다 — 내용을 직접 선택해 복사하세요', 'error'));
+      });
+      view.querySelector('[data-dl]').addEventListener('click', () => exportSingleFile(store.project, current.path));
+      body.append(list, view);
+      show(current);
+    },
+    actions: [
+      { label: '닫기', onClick: (_b, close) => close() },
+      { label: 'ZIP 전체 내려받기', class: 'btn-primary', onClick: (_b, close) => { close(); doExportZip(); } },
+    ],
+  });
+}
 
 $('#btn-open').addEventListener('click', () => $('#file-json').click());
 $('#file-json').addEventListener('change', async (e) => {
@@ -262,12 +443,9 @@ $('#btn-export').addEventListener('click', doExportZip);
 /* ---------- 초기 렌더 ---------- */
 
 renderNav();
+renderTypeBar();
 repaintAdjust();
 repaintPreview();
 updateHeaderMeta();
-for (const b of $('#theme-seg').children) {
-  b.classList.toggle('is-active', b.dataset.theme === store.project.preview.theme);
-}
-for (const b of $('#vp-seg').children) {
-  b.classList.toggle('is-active', b.dataset.viewport === (store.project.preview.viewport || 'desktop'));
-}
+updateHistoryButtons();
+syncToolbarToggles();

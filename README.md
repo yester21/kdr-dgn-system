@@ -9,6 +9,32 @@
 URL 입력 → 추출(CSSOM 분석) → 미리보기 + 좌측 조정 → ZIP 내보내기 / GreenShift 직접 적용
 ```
 
+## 공통 에셋 + 사이트·앱 종류별 에셋 (v1.4)
+
+미리보기의 Components 섹션은 **공통 에셋** 위에, 고른 종류의 **전용 에셋**을 얹어 보여준다.
+미리보기 위의 `사이트 종류` 칩(여러 개 선택 가능)이나 좌측 `컴포넌트` 탭에서 고른다.
+URL에서 추출하면 HTML 흔적(WooCommerce·LearnDash·KBoard 등)으로 종류를 추정해 미리 켜 둔다.
+
+| 구분 | 에셋 |
+|---|---|
+| 공통 (30) | 버튼·버튼 상태, 입력·확장 필드(검색·비밀번호·수량·파일·OTP), 카드, 배지, 알럿, 탭, 아코디언, 캐러셀, 폼 컨트롤, 내비, 테이블, 히어로, 검색·자동완성, 빈 상태·스켈레톤·토스트, 로그인·약관 동의, 이미지 비율·갤러리·비디오, 공지 바·쿠키·플로팅 버튼, 푸터(사업자 정보), 404·점검, 아이콘 61종 등 |
+| 쇼핑몰 (7) | 상품 카드, 필터·정렬, 구매 박스(옵션·수량), 장바구니·주문 요약, 리뷰·평점, 주문·배송 상태, 쿠폰·등급 혜택 |
+| 강의·LMS (7) | 강좌 카드, 커리큘럼, 학습 플레이어, 수강 신청 박스, 퀴즈, 내 학습 대시보드, 과제·Q&A |
+| 블로그·매거진 (7) | 글 카드·리스트, 본문 타이포(prose), 목차·태그, 작성자·이전/다음 글, 댓글, 사이드바 위젯 |
+| 기업·랜딩 (7) | 로고 클라우드, 기능 소개 분할, 후기, 팀, 진행 절차·연혁, 문의 폼·오시는 길, CTA 밴드 |
+| SaaS·대시보드 (7) | 앱 셸, KPI·차트, 데이터 테이블, 설정, 요금·사용량, 알림·온보딩, 커맨드 팔레트 |
+| 커뮤니티·게시판 (6) | 게시판 목록(공지·말머리), 피드 카드, 글 보기(추천), 댓글 스레드, 글쓰기 에디터, 프로필·랭킹 |
+| 예약·매장 (6) | 달력·시간 선택, 서비스·담당자 선택, 예약 요약·완료, 매장 정보·영업시간, 메뉴판, 내 예약 |
+| 모바일 앱 (6) | 앱바·탭바·리스트, 온보딩·로그인·권한, 바텀 시트·다이얼로그, 빈·로딩·오류 상태, 홈·프로필, 낱개 요소 |
+
+종류를 추가하려면 `js/kit/<type>.js`(규약은 `js/kit/helpers.js` 머리말)와 `assets/kit/<type>.css`를 만들고
+`js/kit/index.js`의 `TYPE_KITS`, `index.html`의 스타일 링크에 넣는다. 에셋은 `--p-*` 토큰만 쓰고
+반응형은 캔버스 컨테이너 쿼리(`@container pv`)로 작성해 뷰포트 토글과 함께 움직인다.
+
+그 밖의 v1.4 변경: 되돌리기/다시 실행(Ctrl+Z), 미리보기 스크롤과 좌측 탭 연동, 컬러 hex 직접 입력과
+다크 값 인라인 편집, 대비 검사(WCAG) 표, 모션·z-index 토큰, 내보낼 파일 미리보기·복사, 샘플로 초기화,
+다크 미리보기가 배경·테두리 토큰을 무시하던 문제 수정.
+
 ## 실행법
 
 빌드 도구·npm 없이 정적 서빙만으로 동작한다:
@@ -33,8 +59,8 @@ Cloudflare Pages / Netlify / Vercel / GitHub Pages 어디든 그대로 배포 �
    태블릿/모바일 브레이크포인트를 추정해 계층 항목에 `tablet`/`phone` 값으로 붙인다.
    **레이아웃 토큰**도 추출한다 — 컨테이너 폭(max-width 960~1600 최빈값), 섹션 세로 여백
    (padding-y 40~200), 위젯 간격(큰 gap)·스택 간격(작은 gap). 컴포넌트 미리보기는 12종
-   (버튼·입력창·카드·배지·얼럿·**탭·아코디언·캐러셀**·폼 컨트롤·내비·데이터·기타)이며
-   탭/아코디언/캐러셀은 실제로 클릭 동작한다.
+   (버튼·입력창·카드·배지·얼럿·**탭·아코디언·캐러셀**·폼 컨트롤·내비·데이터·기타)에서 시작해
+   지금은 공통 30종 + 종류별 53종이며, 탭/아코디언/캐러셀 등은 실제로 클릭 동작한다.
 3. **조정** — 좌측 패널에서 토큰 이름·값·cssVar·다크값 편집, 프라이머리 11단계 스케일 생성,
    타이포 계층 편집, 컴포넌트 표시 선택. 추출은 자동이지만 **판단·조정은 사람이** — 사이트마다
    CSS 편차가 크므로 편집을 전제로 설계됐다.
@@ -90,8 +116,11 @@ Divi·Builderius가 거부하면 `generic/tokens.css`를 각 빌더의 글로벌
   "radius":  [ { "id": "radius-md", "value": "12px" } ],
   "shadows": [ { "id": "shadow-md", "value": "0 4px 16px rgba(0,0,0,.08)" } ],
   "fonts": [ { "family": "Pretendard Variable", "weights": [400,700], "source": "google", "cssUrl": "…" } ],
-  "preview": { "theme": "light", "components": { "buttons": true } },
-  "export":  { "prefix": "ds", "builders": { "bricks": true } }
+  "motion":  [ { "id": "duration-base", "value": "200ms" }, { "id": "ease-standard", "value": "cubic-bezier(0.2, 0, 0, 1)" } ],
+  "zindex":  [ { "id": "z-modal", "value": "1000" } ],
+  "siteTypes": ["shop", "blog"],           // 종류별 에셋 표시 (shop·lms·blog·corp·saas·community·booking·app)
+  "preview": { "theme": "light", "components": { "carousel": false } },  // false인 것만 숨김
+  "export":  { "builders": { "bricks": true } }
 }
 ```
 
@@ -102,8 +131,11 @@ Divi·Builderius가 거부하면 `generic/tokens.css`를 각 빌더의 글로벌
 ```
 design-studio/
 ├── index.html          # 다크 UI 스켈레톤
-├── assets/app.css      # 앱 토큰(--dsg-*) + 미리보기(--p-*) + 컴포넌트
+├── assets/app.css      # 앱 토큰(--dsg-*) + 미리보기(--p-*) + 기본 컴포넌트
+├── assets/kit.css      # 킷 공용 프리미티브(k-*)
+├── assets/kit/*.css    # 공통 보강분 + 종류별 에셋 스타일
 └── js/
+    ├── kit/            # 컴포넌트 킷: index(레지스트리·종류 추정) · helpers(아이콘·플레이스홀더) · common-* · 종류별 8개
     ├── app.js          # 배선
     ├── store.js        # 상태 + 이벤트 버스 + localStorage + normalize
     ├── util.js         # uid·download·색 변환(hex/hsl/oklch)·WCAG 대비

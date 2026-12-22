@@ -4,6 +4,7 @@
 import { parseColor, rgbToHex, rgbToOklch, hexToRgb, oklchToHex, pxToNumber } from './util.js';
 import { fetchText, absolutize } from './proxy.js';
 import { shiftLuminance } from './scale.js';
+import { detectSiteTypes } from './kit/index.js';
 
 const COLOR_PROPS_TEXT = new Set(['color']);
 const COLOR_PROPS_BG = new Set(['background', 'background-color']);
@@ -617,7 +618,8 @@ export async function extractDesignSystem(html, baseUrl, opts = {}) {
     colors: { mode, groups: colors.groups },
     typography,
     spacing, radius, shadows, layout, fonts,
-    preview: { theme: 'light', viewport: 'desktop', components: { buttons: true, inputs: true, cards: true, badges: true, alerts: true, tabs: true, accordion: true, carousel: true, forms: true, nav: true, data: true, misc: true, cards2: true, content: true, overlay: true, pricing: true, flow: true, misc2: true, header: true } },
+    siteTypes: detectSiteTypes(html),
+    preview: { theme: 'light', viewport: 'desktop', components: {} },
     export: {
       prefix: 'ds',
       builders: { bricks: true, elementor: true, greenshift: true, divi: true, builderius: true, generic: true },

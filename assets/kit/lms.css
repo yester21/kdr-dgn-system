@@ -1,0 +1,184 @@
+/* kit/lms.css — 강의·LMS 전용 에셋 (k-lms-*) */
+
+/* 강좌 카드 */
+.k-lms-course { display: flex; flex-direction: column; border: 1px solid var(--p-border); border-radius: var(--p-radius-lg); background: var(--p-bg); overflow: hidden; min-width: 0; transition: box-shadow var(--p-duration) var(--p-ease), transform var(--p-duration) var(--p-ease); }
+.k-lms-course:hover { box-shadow: var(--p-shadow-md); transform: translateY(-2px); }
+.k-lms-course > .k-thumb { border-radius: 0; }
+.k-lms-play {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 44px; height: 44px; border-radius: var(--p-radius-full);
+  display: flex; align-items: center; justify-content: center; background: var(--p-bg); color: var(--p-primary); box-shadow: var(--p-shadow-md);
+}
+.k-lms-play .k-ico { margin-left: 2px; }
+.k-lms-time {
+  position: absolute; right: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px;
+  border-radius: var(--p-radius-sm); font-size: 11.5px; font-weight: 600; background: rgba(10, 14, 20, .72); color: #fff;
+}
+.k-lms-course-body { display: flex; flex-direction: column; gap: 7px; padding: 14px 16px 16px; flex: 1; min-width: 0; }
+.k-lms-course-body .k-title { text-decoration: none; font-size: 15px; }
+.k-lms-course-body .k-title:hover { color: var(--p-primary); }
+.k-lms-course-stat { gap: 8px; }
+.k-lms-course-stat b { color: var(--p-text-strong); }
+.k-lms-course-foot { margin-top: auto; padding-top: 8px; }
+.k-lms-course-foot .pv-progress-label { margin-bottom: 5px; }
+
+/* 커리큘럼 */
+.k-lms-curri { display: flex; flex-direction: column; gap: 10px; max-width: 720px; }
+.k-lms-curri-head { margin-bottom: 4px; }
+.k-lms-chapter { border: 1px solid var(--p-border); border-radius: var(--p-radius-md); background: var(--p-bg); overflow: hidden; }
+.k-lms-chapter-head { width: 100%; display: flex; align-items: center; gap: 12px; padding: 13px 16px; text-align: left; cursor: pointer; background: var(--p-surface); color: var(--p-text-body); }
+.k-lms-chapter-head .k-title, .k-lms-chapter-head .k-meta { display: block; }
+.k-lms-chapter-no {
+  width: 28px; height: 28px; border-radius: var(--p-radius-full); flex: none; display: flex; align-items: center; justify-content: center;
+  font-size: 12.5px; font-weight: 700; background: var(--p-primary-soft); color: var(--p-primary);
+}
+.k-lms-chev { transition: transform var(--p-duration) var(--p-ease); color: var(--p-text-muted); }
+.k-lms-chapter.is-open .k-lms-chev { transform: rotate(180deg); }
+.k-lms-lessons { list-style: none; display: none; border-top: 1px solid var(--p-border); }
+.k-lms-chapter.is-open .k-lms-lessons { display: block; }
+.k-lms-lesson { display: flex; align-items: center; gap: 10px; padding: 11px 16px; font-size: 14px; color: var(--p-text-body); }
+.k-lms-lesson + .k-lms-lesson { border-top: 1px solid var(--p-border); }
+.k-lms-lesson-ico { display: flex; color: var(--p-text-muted); flex: none; }
+.k-lms-lesson.is-done .k-lms-lesson-ico { color: var(--p-success); }
+.k-lms-lesson.is-now { background: var(--p-primary-soft); }
+.k-lms-lesson.is-now .k-lms-lesson-ico, .k-lms-lesson.is-now .k-lms-lesson-title { color: var(--p-primary); font-weight: 700; }
+.k-lms-lesson.is-lock { color: var(--p-text-disabled); }
+.k-lms-lesson.is-lock .k-lms-lesson-ico { color: var(--p-text-disabled); }
+.k-lms-lesson .pv-badge { height: 20px; padding: 0 8px; font-size: 11px; flex: none; }
+.k-lms-lesson .k-meta { flex: none; font-family: var(--p-font-mono); font-size: 12px; }
+
+/* 학습 플레이어 */
+.k-lms-player { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: var(--p-widget-gap); align-items: start; }
+.k-lms-player-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.k-lms-video { position: relative; aspect-ratio: 16 / 9; border-radius: var(--p-radius-lg); overflow: hidden; background: #0b0f15; }
+.k-lms-video-art { position: absolute; inset: 0; opacity: .5; }
+.k-lms-video-big {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -60%); width: 68px; height: 68px; border-radius: var(--p-radius-full);
+  display: flex; align-items: center; justify-content: center; background: var(--p-primary); color: var(--p-primary-contrast); cursor: pointer; box-shadow: var(--p-shadow-lg);
+  transition: opacity var(--p-duration) var(--p-ease);
+}
+.k-lms-video.is-playing .k-lms-video-big { opacity: 0; }
+.k-lms-video.is-playing:hover .k-lms-video-big { opacity: .9; }
+.k-lms-video-ctrl { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 14px 10px; background: linear-gradient(transparent, rgba(0, 0, 0, .78)); color: #fff; font-size: 12.5px; }
+.k-lms-video-ctrl button { color: #fff; cursor: pointer; padding: 4px 6px; border-radius: var(--p-radius-sm); font-size: 12.5px; font-weight: 600; display: inline-flex; align-items: center; }
+.k-lms-video-ctrl button:hover { background: rgba(255, 255, 255, .16); }
+.k-lms-video-ctrl .k-row { gap: 6px; }
+.k-lms-video-bar { height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .28); margin-bottom: 6px; overflow: hidden; }
+.k-lms-video-bar span { display: block; height: 100%; background: var(--p-primary); }
+.k-lms-done { font-weight: 600; cursor: pointer; flex: none; }
+.k-lms-playlist { border: 1px solid var(--p-border); border-radius: var(--p-radius-lg); background: var(--p-bg); overflow: hidden; min-width: 0; }
+.k-lms-playlist-head { padding: 14px 16px; background: var(--p-surface); border-bottom: 1px solid var(--p-border); display: flex; flex-direction: column; gap: 4px; }
+.k-lms-playlist-head .pv-progress-track { margin-top: 6px; height: 6px; }
+.k-lms-playlist ol { list-style: none; }
+.k-lms-pl-item { display: flex; align-items: center; gap: 10px; padding: 11px 16px; font-size: 13.5px; line-height: 1.4; color: var(--p-text-body); cursor: pointer; }
+.k-lms-pl-item + .k-lms-pl-item { border-top: 1px solid var(--p-border); }
+.k-lms-pl-item:hover { background: var(--p-surface); }
+.k-lms-pl-no {
+  width: 24px; height: 24px; border-radius: var(--p-radius-full); flex: none; display: flex; align-items: center; justify-content: center;
+  font-size: 11.5px; font-weight: 700; background: var(--p-surface-2); color: var(--p-text-muted);
+}
+.k-lms-pl-item.is-done .k-lms-pl-no { background: var(--p-success-soft); color: var(--p-success); }
+.k-lms-pl-item.is-now { background: var(--p-primary-soft); color: var(--p-primary); font-weight: 700; }
+.k-lms-pl-item.is-now .k-lms-pl-no { background: var(--p-primary); color: var(--p-primary-contrast); }
+.k-lms-pl-item .k-meta { flex: none; font-family: var(--p-font-mono); font-size: 11.5px; font-weight: 400; }
+
+/* 수강 신청·강사 */
+.k-lms-enrollwrap { align-items: start; }
+.k-lms-enroll { box-shadow: var(--p-shadow-md); }
+.k-lms-big { font-size: 26px; }
+.k-lms-includes { list-style: none; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: var(--p-text-body); padding: 14px 0; border-top: 1px solid var(--p-border); border-bottom: 1px solid var(--p-border); }
+.k-lms-includes li { display: flex; gap: 8px; align-items: flex-start; }
+.k-lms-includes .k-ico { color: var(--p-success); margin-top: 3px; }
+.k-lms-sq { width: 40px; height: 40px; }
+.k-lms-refund { text-align: center; }
+.k-lms-avatar { width: 36px; height: 36px; flex: none; }
+.k-lms-avatar.is-lg { width: 60px; height: 60px; font-size: 22px; }
+.k-lms-teacher-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: var(--p-radius-md); background: var(--p-bg); border: 1px solid var(--p-border); }
+.k-lms-teacher-stats > div { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 6px; }
+.k-lms-teacher-stats > div + div { border-left: 1px solid var(--p-border); }
+.k-lms-teacher-stats b { font-size: 18px; font-weight: 800; color: var(--p-text-strong); font-family: var(--p-font-heading); }
+.k-lms-teacher-stats span { font-size: 12px; color: var(--p-text-muted); }
+
+/* 퀴즈 */
+.k-lms-quiz { max-width: 640px; gap: 14px; }
+.k-lms-quiz > .pv-progress-track { height: 6px; }
+.k-lms-options { display: flex; flex-direction: column; gap: 8px; }
+.k-lms-option {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; text-align: left; cursor: pointer; font-size: 14px; line-height: 1.5;
+  border: 1px solid var(--p-border); border-radius: var(--p-radius-md); background: var(--p-bg); color: var(--p-text-body);
+  transition: border-color var(--p-duration-fast) var(--p-ease), background var(--p-duration-fast) var(--p-ease);
+}
+.k-lms-option:hover { border-color: var(--p-border-strong); }
+.k-lms-option-key {
+  width: 28px; height: 28px; border-radius: var(--p-radius-full); flex: none; display: flex; align-items: center; justify-content: center;
+  font-size: 12.5px; font-weight: 700; background: var(--p-surface-2); color: var(--p-text-muted);
+}
+.k-lms-option.is-picked { border-color: var(--p-primary); background: var(--p-primary-soft); color: var(--p-text-strong); }
+.k-lms-option.is-picked .k-lms-option-key { background: var(--p-primary); color: var(--p-primary-contrast); }
+.k-lms-option.is-correct { border-color: var(--p-success); background: var(--p-success-soft); color: var(--p-text-strong); }
+.k-lms-option.is-correct .k-lms-option-key { background: var(--p-success); color: #fff; }
+.k-lms-option.is-wrong { border-color: var(--p-danger); background: var(--p-danger-soft); color: var(--p-text-strong); }
+.k-lms-option.is-wrong .k-lms-option-key { background: var(--p-danger); color: #fff; }
+.k-lms-explain { display: flex; flex-direction: column; gap: 3px; padding: 12px 14px; border-radius: var(--p-radius-md); background: var(--p-success-soft); font-size: 13.5px; line-height: 1.55; color: var(--p-text-body); }
+.k-lms-explain[hidden] { display: none; }
+.k-lms-explain b { color: var(--p-success); }
+.k-lms-explain.is-wrong { background: var(--p-danger-soft); }
+.k-lms-explain.is-wrong b { color: var(--p-danger); }
+
+/* 내 학습 */
+.k-lms-dash { display: flex; flex-direction: column; gap: var(--p-widget-gap); }
+.k-lms-dash-top { display: flex; align-items: center; gap: 28px; }
+.k-lms-ring {
+  width: 132px; height: 132px; border-radius: var(--p-radius-full); flex: none; display: flex; align-items: center; justify-content: center;
+  background: conic-gradient(var(--p-primary) calc(var(--k-lms-pct) * 1%), var(--p-surface-2) 0);
+}
+.k-lms-ring > div { width: 104px; height: 104px; border-radius: var(--p-radius-full); background: var(--p-bg); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.k-lms-ring b { font-size: 26px; font-weight: 800; color: var(--p-text-strong); font-family: var(--p-font-heading); line-height: 1.1; }
+.k-lms-ring span { font-size: 11.5px; color: var(--p-text-muted); }
+.k-lms-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.k-lms-stats > div { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--p-radius-md); background: var(--p-surface); font-size: 12.5px; color: var(--p-text-muted); flex-wrap: wrap; }
+.k-lms-stats b { font-size: 17px; font-weight: 800; color: var(--p-text-strong); }
+.k-lms-stat-ico { display: flex; color: var(--p-primary); }
+.k-lms-resume, .k-lms-cert { display: flex; gap: 16px; align-items: center; min-width: 0; }
+.k-lms-resume-thumb { width: 132px; flex: none; }
+.k-lms-resume .k-lms-play { width: 34px; height: 34px; }
+.k-lms-resume .pv-btn, .k-lms-cert .pv-btn { align-self: flex-start; }
+.k-lms-cert { background: linear-gradient(135deg, var(--p-primary-soft), var(--p-bg) 70%); }
+.k-lms-cert-ico { width: 60px; height: 60px; border-radius: var(--p-radius-full); flex: none; display: flex; align-items: center; justify-content: center; background: var(--p-primary); color: var(--p-primary-contrast); }
+
+/* 과제·Q&A */
+.k-lms-drop {
+  display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 22px 14px; text-align: center; cursor: pointer;
+  border: 2px dashed var(--p-border-strong); border-radius: var(--p-radius-md); background: var(--p-surface); font-size: 13.5px; color: var(--p-text-body);
+  transition: border-color var(--p-duration-fast) var(--p-ease), background var(--p-duration-fast) var(--p-ease);
+}
+.k-lms-drop:hover, .k-lms-drop.is-over { border-color: var(--p-primary); background: var(--p-primary-soft); }
+.k-lms-drop-ico { color: var(--p-primary); display: flex; }
+.k-lms-file { display: flex; align-items: center; gap: 8px; padding: 8px 6px 8px 12px; border: 1px solid var(--p-border); border-radius: var(--p-radius-md); font-size: 13px; color: var(--p-text-body); }
+.k-lms-file > .k-ico { color: var(--p-primary); }
+.k-lms-file .k-grow { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.k-lms-file-x { width: 28px; height: 28px; }
+.k-lms-qnas { list-style: none; display: flex; flex-direction: column; }
+.k-lms-qna { display: flex; gap: 12px; padding: 12px 0; }
+.k-lms-qna + .k-lms-qna { border-top: 1px solid var(--p-border); }
+.k-lms-qna:first-child { padding-top: 0; }
+.k-lms-qna .k-row { gap: 6px; margin-bottom: 3px; }
+.k-lms-qna .pv-badge { height: 20px; padding: 0 8px; font-size: 11px; flex: none; }
+.k-lms-qna p { margin-bottom: 4px; }
+
+@container pv (max-width: 760px) {
+  .k-lms-player { grid-template-columns: minmax(0, 1fr); }
+  .k-grid-3:has(> .k-lms-course) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .k-grid-2:has(> .k-lms-resume), .k-grid-2:has(> .k-lms-drop), .k-lms-enrollwrap { grid-template-columns: minmax(0, 1fr); }
+}
+@container pv (max-width: 460px) {
+  .k-grid-3:has(> .k-lms-course) { grid-template-columns: minmax(0, 1fr); }
+  .k-lms-dash-top { flex-direction: column; align-items: stretch; gap: 18px; }
+  .k-lms-ring { align-self: center; }
+  .k-lms-stats > div { flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px; }
+  .k-lms-resume, .k-lms-cert { flex-direction: column; align-items: stretch; }
+  .k-lms-resume-thumb { width: 100%; }
+  .k-lms-lesson { padding: 10px 12px; gap: 8px; font-size: 13.5px; }
+  .k-lms-lesson .pv-badge { display: none; }
+  .k-lms-big { font-size: 22px; }
+  .k-lms-video-ctrl [aria-label="자막"] { display: none; }
+}

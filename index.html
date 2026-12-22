@@ -6,7 +6,17 @@
 <title>디자인 시스템 생성기 — Design Studio</title>
 <meta name="description" content="사이트 URL에서 폰트·컬러·타이포그래피를 추출해 디자인 시스템으로 조정하고 WordPress 빌더(Bricks·Elementor·GreenShift·Divi·Builderius)용으로 내보내는 도구">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%234c8dff'/%3E%3Ccircle cx='24' cy='24' r='9' fill='%23fff'/%3E%3Crect x='36' y='36' width='16' height='16' rx='5' fill='%23fff' opacity='.85'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/app.css?v=1.3.0">
+<link rel="stylesheet" href="assets/app.css?v=1.4.0">
+<link rel="stylesheet" href="assets/kit.css?v=1.4.0">
+<link rel="stylesheet" href="assets/kit/common.css?v=1.4.0">
+<link rel="stylesheet" href="assets/kit/shop.css?v=1.4.0">
+<link rel="stylesheet" href="assets/kit/lms.css?v=1.4.0">
+<link rel="stylesheet" href="assets/kit/blog.css?v=1.4.0">
+<link rel="stylesheet" href="assets/kit/corp.css?v=1.4.0">
+<link rel="stylesheet" href="assets/kit/saas.css?v=1.4.0">
+<link rel="stylesheet" href="assets/kit/community.css?v=1.4.0">
+<link rel="stylesheet" href="assets/kit/booking.css?v=1.4.0">
+<link rel="stylesheet" href="assets/kit/app.css?v=1.4.0">
 </head>
 <body>
 <div id="app">
@@ -18,12 +28,16 @@
       <span class="brand-sub">디자인 시스템 생성기</span>
     </div>
     <form id="url-form" class="url-form" autocomplete="off">
-      <input id="url-input" type="text" placeholder="https://example.com — 사이트 URL을 입력하세요" spellcheck="false">
+      <input id="url-input" type="text" inputmode="url" aria-label="분석할 사이트 URL" placeholder="https://example.com — 사이트 URL을 입력하세요" spellcheck="false">
       <button type="submit" class="btn btn-accent" id="btn-fetch">가져오기</button>
       <button type="button" class="btn btn-ghost" id="btn-paste" title="페이지 소스 직접 붙여넣기">소스 붙여넣기</button>
     </form>
     <div class="header-actions">
       <span id="source-badge" class="source-badge" hidden></span>
+      <button type="button" class="btn btn-ghost btn-icon" id="btn-undo" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기" disabled>↶</button>
+      <button type="button" class="btn btn-ghost btn-icon" id="btn-redo" title="다시 실행 (Ctrl+Shift+Z)" aria-label="다시 실행" disabled>↷</button>
+      <span class="v-divider"></span>
+      <button type="button" class="btn btn-ghost" id="btn-reset" title="샘플 프로젝트로 되돌리기">초기화</button>
       <button type="button" class="btn btn-ghost" id="btn-save" title="project.json 저장">저장</button>
       <button type="button" class="btn btn-ghost" id="btn-open" title="project.json 열기">열기</button>
       <span class="v-divider"></span>
@@ -45,16 +59,20 @@
           <span id="pv-source-url" class="pv-source-url"></span>
         </div>
         <div class="pv-toolbar-actions">
-          <div class="seg" id="vp-seg" role="tablist" aria-label="뷰포트">
-            <button type="button" class="seg-btn is-active" data-viewport="desktop" title="데스크톱 크기로 보기">🖥</button>
-            <button type="button" class="seg-btn" data-viewport="tablet" title="태블릿 크기로 보기">📱T</button>
-            <button type="button" class="seg-btn" data-viewport="phone" title="모바일 크기로 보기">📱M</button>
+          <div class="seg" id="vp-seg" role="group" aria-label="미리보기 화면 크기">
+            <button type="button" class="seg-btn is-active" data-viewport="desktop" title="데스크톱 폭으로 보기">데스크톱</button>
+            <button type="button" class="seg-btn" data-viewport="tablet" title="태블릿 폭(720px)으로 보기">태블릿</button>
+            <button type="button" class="seg-btn" data-viewport="phone" title="모바일 폭(400px)으로 보기">모바일</button>
           </div>
-          <div class="seg" id="theme-seg" role="tablist" aria-label="미리보기 테마">
+          <div class="seg" id="theme-seg" role="group" aria-label="미리보기 테마">
             <button type="button" class="seg-btn is-active" data-theme="light">라이트</button>
             <button type="button" class="seg-btn" data-theme="dark">다크</button>
           </div>
         </div>
+      </div>
+      <div id="type-bar" role="group" aria-label="사이트·앱 종류">
+        <span class="type-bar-label">사이트 종류</span>
+        <div id="type-bar-chips" class="type-chips"></div>
       </div>
       <div id="pv-scroll">
         <div id="pv-canvas" data-theme="light"></div>
@@ -69,6 +87,6 @@
 <div id="modal-root"></div>
 <input type="file" id="file-json" accept=".json,application/json" hidden>
 
-<script type="module" src="js/app.js?v=1.3.0"></script>
+<script type="module" src="js/app.js?v=1.4.0"></script>
 </body>
 </html>
